@@ -183,3 +183,40 @@
 .sl-final .sl-wrap:before{width:calc(10% + 70%*var(--flight,1))}
 }
 @media(max-width:759px){.sl-client-cases{grid-template-columns:1fr}.sl-horizon{inset:0 0 50% 50%}.sl-clients .sl-brand-list{justify-content:flex-start}}
+
+/* The questions use the same reading light as the four process panels. */
+.sl-faq.sl-wrap{isolation:isolate;width:100%;max-width:none;padding:clamp(64px,9vw,145px) max(6%,calc((100vw - 1500px)/2));align-items:start;background:radial-gradient(ellipse at 17% 58%,#204766,transparent 50%),#101e33;color:#f1f8fb}
+.sl-faq header{position:sticky;top:12vh}
+.sl-faq header h2,.sites-lab .sl-faq[data-visible=true] header h2{color:#f4fafc;background:none;animation:none;font-size:clamp(54px,7vw,108px);line-height:.94}
+.sl-faq header h2 em,.sites-lab .sl-faq[data-visible=true] header h2 em{--ink-one:#a6e8f3;--ink-two:#b5f6dc;--ink-three:#c7b8ff;color:#ade3f7}
+.sl-faq-waves{width:85%;margin-top:34px;fill:none;stroke:#81cddf;stroke-width:1.3;opacity:.64}
+.sl-faq details{margin-bottom:10px;padding:0 clamp(14px,2vw,30px);border:1px solid #8cc5dd42;border-radius:4px 18px 4px 4px;background:linear-gradient(108deg,#28445a99,#172739);--light:#83e1e6}
+.sl-faq details:nth-child(2n){--light:#b9b7ff}
+.sl-faq details:is([data-reading],[open],:focus-within){border-color:var(--light);box-shadow:inset 3px 0 var(--light);background:linear-gradient(108deg,#2a5064,#1b3148)}
+.sl-faq summary{display:grid;grid-template-columns:1fr auto;gap:5px 18px;align-items:center;padding:18px 0;color:#f6fafb;font-size:clamp(16px,1.4vw,22px);line-height:1.35}
+.sl-faq summary small{grid-column:1/-1;color:#a8e2ed;letter-spacing:.08em;font-size:11px;text-transform:uppercase}
+.sl-faq summary>span{color:var(--light);width:30px;height:30px;display:grid;place-items:center;border:1px solid #89b7c455;border-radius:50%}
+.sl-faq details p{color:#def0f6}
+.sl-final{background:radial-gradient(ellipse at 82% 38%,#a6dce0,transparent 52%),linear-gradient(130deg,#f4f5e8,#d8ebf7 67%,#afd3ea);color:#092e44;padding:clamp(60px,8vw,128px) 0 26px}
+.sl-final:before{background:repeating-radial-gradient(ellipse at 85% 66%,transparent 0 29px,#23698124 30px,transparent 31px 56px)}
+.sl-final>.sl-wrap{padding:0;border:none;border-radius:0;background:none;box-shadow:none}
+.sl-final>.sl-wrap:before{display:none}
+.sl-final h2{max-width:58%;font-size:clamp(50px,6.7vw,110px);line-height:.98}
+.sl-final h2 em,.sites-lab .sl-final[data-visible=true] h2 em{--ink-one:#165c80;--ink-two:#195953;--ink-three:#624696;color:#205b7e}
+.sl-final>.sl-wrap>p,.sl-final .sl-footer-line{color:#214456}
+.sl-final .sl-button{background:#123d53;color:white}
+.sl-final .sl-footer-line{border-color:#23557555}
+.sl-closing-wing{position:absolute;right:1%;top:-3%;width:39%;height:80%;pointer-events:none}
+.sl-closing-bird{position:absolute;width:62%;height:90%;right:0;top:0;object-fit:contain}
+.sl-closing-feather{--angle:18deg;--lift:0%;position:absolute;right:19%;top:45%;width:68%;aspect-ratio:1.82;height:auto;object-fit:contain;border:3px solid #f9ffff;border-radius:5px;background:#f9ffff;box-shadow:0 10px 26px #0c425c33;transform-origin:94% 35%;transform:translateY(var(--lift)) rotate(var(--angle))}
+.sl-closing-feather:nth-child(2){--angle:38deg;--lift:-32%}
+.sl-closing-feather:nth-child(4){--angle:-3deg;--lift:26%}
+@media(prefers-reduced-motion:no-preference){
+.sl-faq[data-visible=true] .sl-faq-waves path{stroke-dasharray:145 18;animation:sl-wave-travel 8s linear infinite}
+@keyframes sl-wave-travel{to{stroke-dashoffset:-326}}
+.sl-faq details[open] p{animation:sl-answer-in .32s ease-out both}
+@keyframes sl-answer-in{from{opacity:0;transform:translateY(-8px)}}
+.sl-closing-feather{transform:translateY(calc(var(--lift)*var(--flight,1))) rotate(calc(8deg + (var(--angle) - 8deg)*var(--flight,1)))}
+.sl-closing-wing{translate:0 calc((1 - var(--flight,1))*60px)}
+}
+@media(max-width:759px){.sl-faq header{position:relative;top:auto;display:flex;align-items:center;justify-content:space-between}.sl-faq-waves{width:34%;margin:0}.sl-closing-wing{position:relative;width:min(76%,350px);height:auto;aspect-ratio:1.55;margin:0 0 24px auto}.sl-final h2{max-width:none}.sl-final{padding-top:35px}}

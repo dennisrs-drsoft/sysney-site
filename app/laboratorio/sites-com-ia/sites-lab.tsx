@@ -88,6 +88,7 @@ export default function SitesLab() {
     let finaleTop = 0;
     let layout: { node: HTMLElement; top: number; size: number; previous: string }[] = [];
     let activeStep: HTMLElement | undefined;
+    let activeQuestion: HTMLElement | undefined;
     // Layout offsets exclude the visual movement applied to the text and cards.
     function measureBeats() {
       finaleTop = finale.getBoundingClientRect().top + scrollY;
@@ -105,12 +106,18 @@ export default function SitesLab() {
       finale.style.setProperty("--flight", finish.toFixed(3));
       let nearest: HTMLElement | undefined;
       let distance = Infinity;
+      let question: HTMLElement | undefined;
+      let questionDistance = Infinity;
       for (const beat of layout) {
         const { node, top, size } = beat;
         const center = top + size / 2;
         if (steps.includes(node) && Math.abs(center - line) < distance) {
           nearest = node;
           distance = Math.abs(center - line);
+        }
+        if (node.tagName === "DETAILS" && Math.abs(center - line) < questionDistance) {
+          question = node;
+          questionDistance = Math.abs(center - line);
         }
         const offer = offers.indexOf(node);
         const panel = offer >= 0 || steps.includes(node);
@@ -123,6 +130,11 @@ export default function SitesLab() {
         beat.previous = exposure + phase;
         node.style.setProperty("--beat", exposure);
         node.style.setProperty("--beat-shift", ((1 - Number(exposure)) * (phase === "in" ? (panel ? 105 : 42) : -30)) + "px");
+      }
+      if (question !== activeQuestion) {
+        activeQuestion?.removeAttribute("data-reading");
+        question?.setAttribute("data-reading", "");
+        activeQuestion = question;
       }
       if (nearest !== activeStep) {
         activeStep?.removeAttribute("data-lit");
@@ -308,15 +320,18 @@ export default function SitesLab() {
       <Link href={contact + "&projeto=especial"}><h3>Ir além do básico</h3><p>Uma experiência interativa ou funcionalidades próprias, com escopo sob medida.</p><Arrow /></Link>
     </div><div className="sl-delivery"><p>Seu site no ar<br /><strong>em até 3 dias úteis.</strong></p><div><p>A IA torna a produção mais ágil e permite um investimento mais acessível. A proposta define exatamente o que será entregue.</p><small>Prazo para projetos de escopo simples, após aprovação e recebimento dos materiais e acessos. Experiências exclusivas e integrações têm cronograma próprio.</small></div></div></section>
 
-    <section className="sl-faq sl-wrap"><h2>Antes de começar.</h2><div>{[
+    <section id="perguntas" className="sl-faq sl-wrap"><header><h2>Antes de<br /><em>começar.</em></h2><svg className="sl-faq-waves" viewBox="0 0 320 110" aria-hidden="true">{Array.from({length: 9}, (_, i) => <path key={i} d={`M-10 ${85+i*2} C65 ${85+i*3} 88 ${5+i*2} 158 ${36+i*4} S250 ${100-i*2} 335 ${8+i*3}`} />)}</svg></header><div>{[
       ["Preciso ter os textos e as imagens?", "Podemos apoiar a organização e a produção do conteúdo. Você fornece as informações corretas sobre sua empresa e aprova o material. Fotos e identidade disponíveis ajudam a dar personalidade ao projeto."],
       ["Todo projeto fica pronto em três dias?", "Esse prazo se aplica a sites de escopo simples, após aprovação e recebimento dos materiais e acessos. Funcionalidades próprias, integrações e animações exclusivas são avaliadas na proposta."],
       ["O site será igual a um modelo pronto?", "O projeto considera sua identidade, seu público e seu conteúdo. A IA apoia a produção; as escolhas e a revisão são conduzidas pela SYSNEY."],
       ["Hospedagem, domínio e manutenção estão incluídos?", "A proposta informa o que está incluído, os serviços recorrentes e os custos de terceiros. Se você já tem domínio ou hospedagem, avaliamos como aproveitar a estrutura existente."],
       ["Posso ver antes de publicar?", "Sim. Apresentamos uma prévia para avaliação. O escopo e as rodadas de ajustes são combinados na proposta antes do início."],
-    ].map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div></section>
+    ].map(([question, answer], index) => <details key={question}><summary><small>{["Materiais", "Prazo", "Design", "Serviços", "Aprovação"][index]}</small>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div></section>
 
-    <footer className="sl-final"><div className="sl-wrap"><div className="sl-horizon" aria-hidden="true"><svg viewBox="0 0 600 360" preserveAspectRatio="none"><path pathLength="1" d="M-40 338 Q160 348 310 235 T585 44" /></svg><Image src="/sysney-cisne.svg" alt="" width={158} height={190} /></div><Image src="/sysney-cisne.svg" alt="" width={160} height={160} /><h2>O próximo projeto<br />pode ser <em>o seu.</em></h2><p>Conte o que sua empresa faz.<br />Vamos encontrar a melhor forma de mostrar.</p><Link className="sl-button" href={contact}>Vamos criar seu site <Arrow /></Link><div className="sl-footer-line"><Link href="/">SYSNEY Informática</Link><span>Experiência que dá forma ao próximo passo.</span><a href="#">Voltar ao início <Arrow /></a></div></div></footer>
+    <footer id="proximo-projeto" className="sl-final"><div className="sl-wrap"><div className="sl-closing-wing" aria-hidden="true">
+      <Image className="sl-closing-bird" src="/sysney-cisne.svg" alt="" width={475} height={575} />
+      {projects.slice(0,3).map(project => <Image className="sl-closing-feather" key={project.name} src={project.src} alt="" width={project.width} height={project.height} sizes="(max-width:759px) 42vw, 21vw" />)}
+    </div><h2>O próximo projeto<br />pode ser <em>o seu.</em></h2><p>Conte o que sua empresa faz.<br />Vamos encontrar a melhor forma de mostrar.</p><Link className="sl-button" href={contact}>Vamos criar seu site <Arrow /></Link><div className="sl-footer-line"><Link href="/">SYSNEY Informática</Link><span>Experiência que dá forma ao próximo passo.</span><a href="#">Voltar ao início <Arrow /></a></div></div></footer>
     <div className="sl-lab-label">Laboratório SYSNEY · Prévia para avaliação</div>
     <dialog ref={dialog} className="sl-case-dialog" aria-labelledby="sl-case-name" onCancel={event => { event.preventDefault(); moveDialog(true); }} onClick={event => { if (event.target === event.currentTarget) moveDialog(true); }}>
       <div className="sl-case-content">
