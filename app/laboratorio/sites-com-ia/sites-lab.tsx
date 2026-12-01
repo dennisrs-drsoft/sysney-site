@@ -168,7 +168,7 @@ export default function SitesLab() {
       galleryRowTop = galleryLabel.offsetTop + galleryLabel.offsetHeight + 14;
       const proof = host.querySelector<HTMLElement>(".sl-first-proof")!;
       mobileFanTop = title.offsetTop + title.offsetHeight + 12;
-      mobileFanWidth = Math.min(width * .34, Math.max(28, (proof.offsetTop - mobileFanTop - 10) / 1.22));
+      mobileFanWidth = Math.min(width * .34, Math.max(28, (proof.offsetTop - mobileFanTop - 10) / 1.52));
       rowStep = (proof.offsetTop - 10 - galleryRowTop) / (mobile ? 3 : 2);
       const bar = windows[0].querySelector<HTMLElement>(".sl-window-top")!.offsetHeight;
       endWidth = Math.max(1, Math.min(width * .89 / (mobile ? 2 : 3) - 10, (rowStep - bar - 10) * 16 / 9));
@@ -217,7 +217,7 @@ export default function SitesLab() {
           // The right edge of the closed fan meets the wing inside the logo.
           const x0 = birdLeft + birdWidth * (.635 + i * .016) - beginWidth * .95;
           const cardHeight = beginWidth * 9 / 16 + (mobile ? 22 : 86);
-          const y0 = mobile ? mobileFanTop + i * beginWidth * .09 : startY + birdWidth * (.295 + i * .115) - cardHeight * .22;
+          const y0 = mobile ? mobileFanTop + beginWidth * (.60 + i * .09) : startY + birdWidth * (.295 + i * .115) - cardHeight * .22;
           const x1 = width * .055 + (index % columns) * (width * .89 - endWidth) / (columns - 1);
           const y1 = galleryRowTop + Math.floor(index / columns) * rowStep;
           // Separate the tips vertically before the cards travel across the stage.
