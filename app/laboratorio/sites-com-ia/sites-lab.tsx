@@ -143,6 +143,7 @@ export default function SitesLab() {
       }
     }
     let width = 0, height = 0, start = 0, length = 1, target = 0, current = 0, lastTime = 0, frame = 0, dirty = true, reduced = false;
+    let mobileFanTop = 0, mobileFanWidth = 0;
     let galleryRowTop = 0, endWidth = 0, rowStep = 0;
     const readMode = () => {
       reduced = preference.matches || Boolean(globalHost?.classList.contains("motion-paused"));
@@ -166,6 +167,8 @@ export default function SitesLab() {
       const mobile = width < 760;
       galleryRowTop = galleryLabel.offsetTop + galleryLabel.offsetHeight + 14;
       const proof = host.querySelector<HTMLElement>(".sl-first-proof")!;
+      mobileFanTop = title.offsetTop + title.offsetHeight + 12;
+      mobileFanWidth = Math.min(width * .34, Math.max(28, (proof.offsetTop - mobileFanTop - 10) / 1.22));
       rowStep = (proof.offsetTop - 10 - galleryRowTop) / (mobile ? 3 : 2);
       const bar = windows[0].querySelector<HTMLElement>(".sl-window-top")!.offsetHeight;
       endWidth = Math.max(1, Math.min(width * .89 / (mobile ? 2 : 3) - 10, (rowStep - bar - 10) * 16 / 9));
@@ -201,7 +204,7 @@ export default function SitesLab() {
         const logoTop = height * .065;
         const logoWidth = Math.min(birdWidth, (galleryRowTop - logoTop - 24) * 475 / 575);
         const visibleWidth = birdWidth + (logoWidth - birdWidth) * spread;
-        const initialTop = startY - birdWidth * .53;
+        const initialTop = mobile ? mobileFanTop - birdWidth * .24 : startY - birdWidth * .53;
         swan.style.width = visibleWidth + "px";
         swan.style.transform = `translate3d(${width * .987 - visibleWidth}px,${initialTop + (logoTop - initialTop) * spread}px,0)`;
         const columns = mobile ? 2 : 3;
@@ -209,12 +212,12 @@ export default function SitesLab() {
           const i = index * 2 / (windows.length - 1);
           const t = smooth((current - i * .075) / .85);
           const arc = 4 * t * (1 - t);
-          const beginWidth = width * (mobile ? .39 : .255);
+          const beginWidth = mobile ? mobileFanWidth : width * .255;
           const cardWidth = beginWidth + (endWidth - beginWidth) * t;
           // The right edge of the closed fan meets the wing inside the logo.
           const x0 = birdLeft + birdWidth * (.635 + i * .016) - beginWidth * .95;
           const cardHeight = beginWidth * 9 / 16 + (mobile ? 22 : 86);
-          const y0 = startY + birdWidth * (.295 + i * .115) - cardHeight * .22;
+          const y0 = mobile ? mobileFanTop + i * beginWidth * .09 : startY + birdWidth * (.295 + i * .115) - cardHeight * .22;
           const x1 = width * .055 + (index % columns) * (width * .89 - endWidth) / (columns - 1);
           const y1 = galleryRowTop + Math.floor(index / columns) * rowStep;
           // Separate the tips vertically before the cards travel across the stage.
@@ -278,8 +281,8 @@ export default function SitesLab() {
     <section id="sl-content" className="sl-clients sl-wrap">
       <div className="sl-section-heading"><h2>Grandes marcas.<br /><em>Relações de verdade.</em></h2><p>A SYSNEY desenvolve o SISBlink para quem vende moda no atacado. Veja como a identidade de dois dos nossos clientes aparece na plataforma.</p></div>
       <div className="sl-client-cases">{[projects[4], projects[3]].map(project => <button className="sl-client-case" key={project.name} type="button" onClick={event => explain(project,event.currentTarget)} aria-haspopup="dialog" aria-label={`Conhecer o ambiente SISBlink da ${project.name}`}>
+        <div className="sl-window-top"><span aria-hidden="true">● ● ●</span><span>{project.name}</span><Arrow /></div>
         <Image src={project.src} alt="" width={project.width} height={project.height} sizes="(max-width:759px) 88vw, 44vw" />
-        <span className="sl-case-caption"><strong>{project.name}</strong><span>SISBlink B2B <Arrow /></span></span>
       </button>)}</div>
       <p className="sl-client-label">Também são clientes da SYSNEY</p>
       <div className="sl-brand-list" aria-label="Outros clientes da SYSNEY">{brands.slice(2).map(brand => <span key={brand}>{brand}</span>)}</div>

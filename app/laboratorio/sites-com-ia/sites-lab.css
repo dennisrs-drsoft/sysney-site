@@ -221,3 +221,6 @@
 }
 @media(max-width:759px){.sl-faq header{position:relative;top:auto;display:flex;align-items:center;justify-content:space-between}.sl-faq-waves{width:34%;margin:0}.sl-closing-wing{position:relative;width:min(76%,350px);height:auto;aspect-ratio:1.55;margin:0 0 24px auto}.sl-final h2{max-width:none}.sl-final{padding-top:35px}}
 @media(max-width:759px){.sl-final{padding-top:72px}.sl-closing-wing{margin-bottom:56px}.sl-final .sl-footer-line{padding-right:38px}}
+
+.sl-client-case .sl-window-top{background:#f5fafc;color:#21465c;min-height:36px;font-size:12px}
+@media(max-width:759px){.sl-hero-copy{top:15%}.sl-hero-copy h1{font-size:clamp(34px,min(10.5vw,6.5svh),58px)}.sl-hero-copy>p{margin-block:14px}}
