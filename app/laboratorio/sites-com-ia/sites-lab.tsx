@@ -198,13 +198,17 @@ export default function SitesLab() {
         galleryLabel.inert = !showGallery;
         galleryLabel.style.opacity = showGallery ? "1" : "0";
         galleryLabel.style.translate = showGallery ? `0 ${8 * (1 - smooth((current - galleryStart) / .09))}px` : "";
-        const birdWidth = Math.min(width * (mobile ? .435 : .28), height * .515);
+        const beginWidth = mobile ? mobileFanWidth : width * .255;
+        const birdWidth = mobile ? beginWidth * 1.16 : Math.min(width * .28, height * .515);
         const birdLeft = width * .987 - birdWidth;
-        const startY = height * (mobile ? .60 : .36);
+        const cardHeight = beginWidth * 9 / 16 + (mobile ? 22 : 86);
+        const startY = mobile
+          ? mobileFanTop + beginWidth * .60 - birdWidth * .295 + cardHeight * .22
+          : height * .36;
         const logoTop = height * .065;
         const logoWidth = Math.min(birdWidth, (galleryRowTop - logoTop - 24) * 475 / 575);
         const visibleWidth = birdWidth + (logoWidth - birdWidth) * spread;
-        const initialTop = mobile ? mobileFanTop - birdWidth * .24 : startY - birdWidth * .53;
+        const initialTop = startY - birdWidth * .53;
         swan.style.width = visibleWidth + "px";
         swan.style.transform = `translate3d(${width * .987 - visibleWidth}px,${initialTop + (logoTop - initialTop) * spread}px,0)`;
         const columns = mobile ? 2 : 3;
@@ -212,12 +216,10 @@ export default function SitesLab() {
           const i = index * 2 / (windows.length - 1);
           const t = smooth((current - i * .075) / .85);
           const arc = 4 * t * (1 - t);
-          const beginWidth = mobile ? mobileFanWidth : width * .255;
           const cardWidth = beginWidth + (endWidth - beginWidth) * t;
           // The right edge of the closed fan meets the wing inside the logo.
           const x0 = birdLeft + birdWidth * (.635 + i * .016) - beginWidth * .95;
-          const cardHeight = beginWidth * 9 / 16 + (mobile ? 22 : 86);
-          const y0 = mobile ? mobileFanTop + beginWidth * (.60 + i * .09) : startY + birdWidth * (.295 + i * .115) - cardHeight * .22;
+          const y0 = startY + birdWidth * (.295 + i * .115) - cardHeight * .22;
           const x1 = width * .055 + (index % columns) * (width * .89 - endWidth) / (columns - 1);
           const y1 = galleryRowTop + Math.floor(index / columns) * rowStep;
           // Separate the tips vertically before the cards travel across the stage.
