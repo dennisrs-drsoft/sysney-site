@@ -164,8 +164,8 @@
 .sl-client-case{overflow:hidden;position:relative;border:1px solid #dcecf54d;border-radius:5px 22px 5px 5px;text-align:left;background:#132732;color:white}
 .sl-client-case img{display:block;width:100%;height:auto}
 .sl-case-caption,.sl-case-caption>span{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.sl-case-caption{padding:12px 5%;background:linear-gradient(100deg,#61283a,#20303c)}
-.sl-client-case:nth-child(2) .sl-case-caption{background:linear-gradient(100deg,#195549,#20303c)}
+.sl-case-caption{padding:12px 5%;background:linear-gradient(105deg,#204e68,#102d40);border-top:1px solid #99daef55}
+.sl-case-caption .sl-arrow{color:#a3e4ef}
 .sl-case-caption strong{font:500 clamp(26px,3vw,48px)/1.2 Georgia,serif}.sl-case-caption>span{font-size:12px}
 .sl-client-case:is(:hover,:focus-visible){border-color:#95f1eb}
 .sl-client-label{margin-top:40px;color:#bde8eb;font-size:14px}
@@ -185,13 +185,13 @@
 @media(max-width:759px){.sl-client-cases{grid-template-columns:1fr}.sl-horizon{inset:0 0 50% 50%}.sl-clients .sl-brand-list{justify-content:flex-start}}
 
 /* The questions use the same reading light as the four process panels. */
-.sl-faq.sl-wrap{isolation:isolate;width:100%;max-width:none;padding:clamp(64px,9vw,145px) max(6%,calc((100vw - 1500px)/2));align-items:start;background:radial-gradient(ellipse at 17% 58%,#204766,transparent 50%),#101e33;color:#f1f8fb}
+.sl-faq.sl-wrap{isolation:isolate;width:100%;max-width:none;padding:clamp(64px,9vw,145px) max(6%,calc((100vw - 1500px)/2));align-items:start;background:radial-gradient(ellipse at 85% 18%,#194f67,transparent 52%),#081f30;color:#f1f8fb}
 .sl-faq header{position:sticky;top:12vh}
 .sl-faq header h2,.sites-lab .sl-faq[data-visible=true] header h2{color:#f4fafc;background:none;animation:none;font-size:clamp(54px,7vw,108px);line-height:.94}
 .sl-faq header h2 em,.sites-lab .sl-faq[data-visible=true] header h2 em{--ink-one:#a6e8f3;--ink-two:#b5f6dc;--ink-three:#c7b8ff;color:#ade3f7}
 .sl-faq-waves{width:85%;margin-top:34px;fill:none;stroke:#81cddf;stroke-width:1.3;opacity:.64}
 .sl-faq details{margin-bottom:10px;padding:0 clamp(14px,2vw,30px);border:1px solid #8cc5dd42;border-radius:4px 18px 4px 4px;background:linear-gradient(108deg,#28445a99,#172739);--light:#83e1e6}
-.sl-faq details:nth-child(2n){--light:#b9b7ff}
+.sl-faq details:nth-child(2n){--light:#91ceee}
 .sl-faq details:is([data-reading],[open],:focus-within){border-color:var(--light);box-shadow:inset 3px 0 var(--light);background:linear-gradient(108deg,#2a5064,#1b3148)}
 .sl-faq summary{display:grid;grid-template-columns:1fr auto;gap:5px 18px;align-items:center;padding:18px 0;color:#f6fafb;font-size:clamp(16px,1.4vw,22px);line-height:1.35}
 .sl-faq summary small{grid-column:1/-1;color:#a8e2ed;letter-spacing:.08em;font-size:11px;text-transform:uppercase}
