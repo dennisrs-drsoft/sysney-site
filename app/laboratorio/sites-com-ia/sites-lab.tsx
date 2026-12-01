@@ -167,8 +167,17 @@ export default function SitesLab() {
       const mobile = width < 760;
       galleryRowTop = galleryLabel.offsetTop + galleryLabel.offsetHeight + 14;
       const proof = host.querySelector<HTMLElement>(".sl-first-proof")!;
-      mobileFanTop = title.offsetTop + title.offsetHeight + 12;
-      mobileFanWidth = Math.min(width * .34, Math.max(28, (proof.offsetTop - mobileFanTop - 10) / 1.52));
+      const action = title.querySelector<HTMLElement>(".sl-button")!;
+      const actionBounds = action.getBoundingClientRect();
+      mobileFanTop = title.offsetTop + actionBounds.top - title.getBoundingClientRect().top + 4;
+      const sideSpace = width * .94 - actionBounds.right - 12;
+      const verticalSpace = proof.offsetTop - mobileFanTop - 18;
+      // The rotated windows and the swan share a footprint wider than one window.
+      mobileFanWidth = Math.min(width * .37, sideSpace / 1.38, verticalSpace / 1.45);
+      if (mobileFanWidth < width * .23) {
+        mobileFanTop = title.offsetTop + title.offsetHeight + 6;
+        mobileFanWidth = Math.max(28, Math.min(width * .37, (proof.offsetTop - mobileFanTop - 18) / 1.45));
+      }
       rowStep = (proof.offsetTop - 10 - galleryRowTop) / (mobile ? 3 : 2);
       const bar = windows[0].querySelector<HTMLElement>(".sl-window-top")!.offsetHeight;
       endWidth = Math.max(1, Math.min(width * .89 / (mobile ? 2 : 3) - 10, (rowStep - bar - 10) * 16 / 9));
@@ -200,7 +209,8 @@ export default function SitesLab() {
         galleryLabel.style.translate = showGallery ? `0 ${8 * (1 - smooth((current - galleryStart) / .09))}px` : "";
         const beginWidth = mobile ? mobileFanWidth : width * .255;
         const birdWidth = mobile ? beginWidth * 1.16 : Math.min(width * .28, height * .515);
-        const birdLeft = width * .987 - birdWidth;
+        const birdRight = width * (mobile ? .94 : .987);
+        const birdLeft = birdRight - birdWidth;
         const cardHeight = beginWidth * 9 / 16 + (mobile ? 22 : 86);
         const startY = mobile
           ? mobileFanTop + beginWidth * .60 - birdWidth * .295 + cardHeight * .22
@@ -210,7 +220,7 @@ export default function SitesLab() {
         const visibleWidth = birdWidth + (logoWidth - birdWidth) * spread;
         const initialTop = startY - birdWidth * .53;
         swan.style.width = visibleWidth + "px";
-        swan.style.transform = `translate3d(${width * .987 - visibleWidth}px,${initialTop + (logoTop - initialTop) * spread}px,0)`;
+        swan.style.transform = `translate3d(${birdRight - visibleWidth}px,${initialTop + (logoTop - initialTop) * spread}px,0)`;
         const columns = mobile ? 2 : 3;
         windows.forEach((node, index) => {
           const i = index * 2 / (windows.length - 1);
