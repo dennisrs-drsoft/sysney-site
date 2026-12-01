@@ -165,20 +165,20 @@ export default function SitesLab() {
       start = track.getBoundingClientRect().top + scrollY;
       length = Math.max(1, track.offsetHeight - height);
       const mobile = width < 760;
-      galleryRowTop = galleryLabel.offsetTop + galleryLabel.offsetHeight + 14;
+      galleryRowTop = galleryLabel.offsetTop + galleryLabel.offsetHeight + (mobile ? 8 : 14);
       const proof = host.querySelector<HTMLElement>(".sl-first-proof")!;
       const action = title.querySelector<HTMLElement>(".sl-button")!;
       const actionBounds = action.getBoundingClientRect();
-      mobileFanTop = title.offsetTop + actionBounds.top - title.getBoundingClientRect().top + 4;
+      mobileFanTop = title.offsetTop + actionBounds.top - title.getBoundingClientRect().top - 2;
       const sideSpace = width * .94 - actionBounds.right - 12;
       const verticalSpace = proof.offsetTop - mobileFanTop - 18;
       // The rotated windows and the swan share a footprint wider than one window.
       mobileFanWidth = Math.min(width * .37, sideSpace / 1.38, verticalSpace / 1.45);
       if (mobileFanWidth < width * .23) {
-        mobileFanTop = title.offsetTop + title.offsetHeight + 6;
+        mobileFanTop = title.offsetTop + title.offsetHeight + 3;
         mobileFanWidth = Math.max(28, Math.min(width * .37, (proof.offsetTop - mobileFanTop - 18) / 1.45));
       }
-      rowStep = (proof.offsetTop - 10 - galleryRowTop) / (mobile ? 3 : 2);
+      rowStep = (proof.offsetTop - (mobile ? 20 : 10) - galleryRowTop) / (mobile ? 3 : 2);
       const bar = windows[0].querySelector<HTMLElement>(".sl-window-top")!.offsetHeight;
       endWidth = Math.max(1, Math.min(width * .89 / (mobile ? 2 : 3) - 10, (rowStep - bar - 10) * 16 / 9));
       measureBeats();
@@ -280,7 +280,7 @@ export default function SitesLab() {
         <span id="sl-projects" className="sl-gallery-anchor" aria-hidden="true" />
         <div className="sl-floating-projects" aria-label="Projetos desenvolvidos pela SYSNEY">
           {projects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${i}`} key={project.name} style={{zIndex: 3 + i}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
-            <div className="sl-window-top"><span aria-hidden="true">● ● ●</span><span>{project.name}</span><Arrow /></div>
+            <div className="sl-window-top"><span className="sl-window-lights" aria-hidden="true"><i /><i /><i /></span><span>{project.name}</span><Arrow /></div>
             <Image src={project.src} alt={`Site ${project.name} desenvolvido pela SYSNEY`} width={project.width} height={project.height} priority sizes="(max-width: 759px) 76vw, 29vw" />
             <div className="sl-window-caption"><strong>{project.name}</strong><span>{project.action} ↗</span></div>
           </button>)}
@@ -293,7 +293,7 @@ export default function SitesLab() {
     <section id="sl-content" className="sl-clients sl-wrap">
       <div className="sl-section-heading"><h2>Grandes marcas.<br /><em>Relações de verdade.</em></h2><p>A SYSNEY desenvolve o SISBlink para quem vende moda no atacado. Veja como a identidade de dois dos nossos clientes aparece na plataforma.</p></div>
       <div className="sl-client-cases">{[projects[4], projects[3]].map(project => <button className="sl-client-case" key={project.name} type="button" onClick={event => explain(project,event.currentTarget)} aria-haspopup="dialog" aria-label={`Conhecer o ambiente SISBlink da ${project.name}`}>
-        <div className="sl-window-top"><span aria-hidden="true">● ● ●</span><span>{project.name}</span><Arrow /></div>
+        <div className="sl-window-top"><span className="sl-window-lights" aria-hidden="true"><i /><i /><i /></span><span>{project.name}</span><Arrow /></div>
         <Image src={project.src} alt="" width={project.width} height={project.height} sizes="(max-width:759px) 88vw, 44vw" />
       </button>)}</div>
       <p className="sl-client-label">Também são clientes da SYSNEY</p>

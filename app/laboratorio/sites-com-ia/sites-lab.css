@@ -224,3 +224,14 @@
 
 .sl-client-case .sl-window-top{background:#f5fafc;color:#21465c;min-height:36px;font-size:12px}
 @media(max-width:759px){.sl-hero-copy{top:15%}.sl-hero-copy h1{font-size:clamp(34px,min(10.5vw,6.5svh),58px)}.sl-hero-copy>p{margin-block:14px}}
+
+.sites-lab .sl-window-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px;background:linear-gradient(#fff,#eff5f8);border-bottom:1px solid #dae6ed}
+.sites-lab .sl-window-top .sl-window-lights{display:flex;gap:3px;align-items:center}
+.sl-window-lights i{width:5px;height:5px;border-radius:50%;background:#ee777c}
+.sl-window-lights i:nth-child(2){background:#e4ad42}
+.sl-window-lights i:nth-child(3){background:#62b587}
+.sl-window-top svg{justify-self:end}
+@media(max-width:759px){
+.sites-lab .sl-window-top{padding-inline:5px}
+.sites-lab[data-motion=on] .sl-floating-project>.sl-window-caption{display:none!important}
+}
