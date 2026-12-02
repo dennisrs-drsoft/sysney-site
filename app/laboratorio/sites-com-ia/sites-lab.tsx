@@ -34,6 +34,305 @@ function wingPose(index: number) {
   return { x: .635 + spread * .016, y: .295 + spread * .115, angle: 33 - spread * 9 };
 }
 
+const stories = [
+  { title: "Quero apresentar meu trabalho.", description: "Como no portfólio da Meih Carvalho, o visitante conhece seu trabalho e encontra um caminho claro para entrar em contato.", image: projects[0], label: "Criar meu site", href: contact },
+  { title: "Meu site precisa evoluir.", description: "Veja como a remodelação da SYSNEY organizou os serviços e abriu novos caminhos para conversar com a equipe.", image: projects[2], label: "Remodelar meu site", href: "/contato?interesse=remodelacao-de-sites&origem=laboratorio-sites-ia" },
+  { title: "Quero que o visitante faça algo.", description: "No Agora Tem Play, a pessoa chega ao site e pode buscar onde jogar. Seu projeto também pode nascer de uma ação que o visitante precisa realizar.", image: projects[1], label: "Conversar sobre meu projeto", href: contact + "&projeto=especial" },
+  { title: "Preciso vender minha coleção no atacado.", description: "Com o SISBlink, a equipe apresenta a coleção e o comprador consulta produtos e monta o pedido no mesmo ambiente.", image: projects[5], label: "Conhecer o SISBlink", href: "/plataforma-vendas-b2b" },
+  { title: "Quero colocar meu site no ar logo.", description: "Sites de escopo simples podem ir ao ar em até três dias úteis após aprovação e recebimento dos materiais e acessos.", image: projects[2], label: "Conversar sobre meu site", href: contact },
+];
+
+const publicLab = "https://www.sysney.com/laboratorio/sites-com-ia";
+
+function ShareAction({ anchor }: { anchor: string }) {
+  const url = "https://wa.me/?text=" + encodeURIComponent(publicLab + anchor);
+  return <a className="sl-social-action" href={url} target="_blank" rel="noopener noreferrer" aria-label="Compartilhar pelo WhatsApp" title="Compartilhar pelo WhatsApp">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 18 7-18 9 4-8-4-8Zm4 8 14-1" /></svg>
+  </a>;
+}
+
+function Heart() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 4 13a5 5 0 0 1 7-7l1 1 1-1a5 5 0 0 1 7 7z" /></svg>;
+}
+
+function ReplyBox() {
+  const [reply, setReply] = useState("");
+  return <form className="sl-social-reply" onSubmit={event => {
+    event.preventDefault();
+    setReply(String(new FormData(event.currentTarget).get("reply") || "").trim());
+    event.currentTarget.reset();
+  }}>
+    <input name="reply" aria-label="Escrever comentário" placeholder="Escreva um comentário…" required maxLength={300} />
+    <button type="submit" hidden>Enviar comentário</button>
+    {reply && <output>{reply} <small>Visível nesta visita</small></output>}
+  </form>;
+}
+
+function PostActions({ index }: { index: number }) {
+  const [liked, setLiked] = useState<boolean>();
+  const [saved, setSaved] = useState(false);
+  return <div className="sl-post-actions">
+    <button className="sl-social-action sl-post-heart" type="button" aria-label={liked === false ? "Curtir post" : "Alternar curtida"} data-manual-like={liked}
+      onClick={event => setLiked(!(liked ?? event.currentTarget.closest("li")?.hasAttribute("data-liked")))}><Heart /></button>
+    <details className="sl-post-reply">
+      <summary className="sl-social-action" aria-label="Comentar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8 9 9 0 0 1-3-.5L4 20l1.5-5A8 8 0 1 1 20 11Z" /></svg></summary>
+      <ReplyBox />
+    </details>
+    <ShareAction anchor={`#sl-post-${index + 1}`} />
+    <button className="sl-social-action sl-post-save" type="button" aria-pressed={saved} aria-label="Salvar post" onClick={() => setSaved(!saved)} title="Salvar post nesta visita">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z" /></svg>
+    </button>
+  </div>;
+}
+
+const miniSiteScenes = [
+  { label: "A arena", src: "arena", description: "Fotos, localização e espaços da arena em uma página feita para abrir pelo link da bio." },
+  { label: "Horários", src: "horarios", description: "O visitante consulta o horário de funcionamento antes de entrar em contato." },
+  { label: "Contato", src: "contato", description: "A página encaminha o visitante para o canal de atendimento escolhido." },
+];
+
+function MiniSiteShowcase() {
+  const [scene, setScene] = useState(0);
+  const track = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const item = miniSiteScenes[scene];
+
+  useEffect(() => {
+    const container = track.current;
+    const panel = stage.current;
+    if (!container || !panel) return;
+    let frame = 0;
+    const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const travel = container.offsetHeight - panel.offsetHeight;
+        if (!motion.matches || travel <= 0) return;
+        const inset = parseFloat(getComputedStyle(panel).top);
+        const progress = clamp((inset - container.getBoundingClientRect().top) / travel);
+        setScene(Math.round(progress * (miniSiteScenes.length - 1)));
+      });
+    };
+    const observer = new ResizeObserver(() => {
+      container.style.setProperty("--reel-stage-height", `${panel.offsetHeight}px`);
+      update();
+    });
+    observer.observe(panel);
+    addEventListener("scroll", update, { passive: true });
+    motion.addEventListener("change", update);
+    update();
+    return () => {
+      observer.disconnect();
+      removeEventListener("scroll", update);
+      motion.removeEventListener("change", update);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  function select(index: number) {
+    setScene(index);
+    const container = track.current;
+    const panel = stage.current;
+    if (!container || !panel) return;
+    const travel = container.offsetHeight - panel.offsetHeight;
+    if (travel <= 0) return;
+    const inset = parseFloat(getComputedStyle(panel).top);
+    scrollTo({ top: scrollY + container.getBoundingClientRect().top - inset + travel * index / (miniSiteScenes.length - 1), behavior: "instant" });
+  }
+
+  return <section id="mini-site" className="sl-mini-showcase" data-scene={item.src}>
+    <div className="sl-wrap sl-mini-track" ref={track}>
+      <div className="sl-mini-layout" ref={stage}>
+        <div className="sl-mini-copy">
+          <h2>Um mini-site<br /><em>no link da bio.</em></h2>
+          <p>No Agora Tem Play, cada arena pode ter sua própria página para apresentar o espaço, os horários e o atendimento.</p>
+          <p className="sl-mini-caption" aria-live="polite">{item.description}</p>
+          <a href="#planos" className="sl-button">Ver planos <Arrow /></a>
+        </div>
+        <div className="sl-mini-reel" role="region" aria-label="Stories verticais do mini-site">
+          <div className="sl-mini-island" aria-hidden="true" />
+          <div className="sl-mini-progress" aria-hidden="true">{miniSiteScenes.map((option, index) =>
+            <span key={option.src} data-complete={index <= scene} />)}</div>
+          <header><strong>Agora Tem Play</strong><span aria-live="polite">{scene + 1} / {miniSiteScenes.length}</span><ShareAction anchor="#mini-site" /></header>
+          <div className="sl-mini-screen" key={item.src}>
+            <small>Arena fictícia · Demonstração</small>
+            {scene === 0 && <>
+              <h3>Arena Brisa da Areia</h3>
+              <p>Beach tennis e bons encontros.</p>
+              <Image src="/cases/sysney/mini-site-quadra.webp" alt="Quadras de areia ao pôr do sol" width={262} height={207} sizes="270px" />
+            </>}
+            {scene === 1 && <>
+              <h3>Quando a casa abre</h3>
+              <dl className="sl-mini-hours">
+                <div><dt>Segunda a sexta</dt><dd>08h às 22h</dd></div>
+                <div><dt>Sábado</dt><dd>08h às 20h</dd></div>
+                <div><dt>Domingo e feriados</dt><dd>09h às 18h</dd></div>
+              </dl>
+              <p>Confirme a disponibilidade com a equipe da arena.</p>
+            </>}
+            {scene === 2 && <>
+              <h3>Converse com a arena</h3>
+              <p>Escolha o canal para combinar seu próximo jogo.</p>
+              <div className="sl-mini-channels"><span>WhatsApp da arena</span><span>Mensagens no ATP</span></div>
+              <p>Nenhuma mensagem é enviada pela demonstração.</p>
+            </>}
+          </div>
+          <div className="sl-mini-controls" role="group" aria-label="Telas do mini-site">{miniSiteScenes.map((option, index) =>
+            <button key={option.src} type="button" aria-pressed={scene === index} onClick={() => select(index)}>{option.label}</button>)}</div>
+          <div className="sl-mini-home-indicator" aria-hidden="true" />
+        </div>
+      </div>
+    </div>
+  </section>;
+}
+
+const plans = [
+  { name: "Mini-site para link na bio", price: "R$ 1.120", scope: "Uma página compacta com apresentação, links, horários e contato.", cta: "Quero um mini-site" },
+  { name: "Página de venda", price: "R$ 1.381,10", scope: "Uma página focada em uma oferta, com apresentação, prova e chamada para contato.", cta: "Quero uma página de venda" },
+  { name: "Site institucional ou remodelação", price: "R$ 3.150", scope: "Estrutura para apresentar a empresa, seus serviços e os caminhos de contato, com escopo definido na proposta.", cta: "Quero falar sobre meu site" },
+];
+
+function SitePlans() {
+  return <section id="planos" className="sl-plans">
+    <div className="sl-wrap">
+      <h2>Escolha o formato<br /><em>para o seu projeto.</em></h2>
+      <div className="sl-plan-list">{plans.map(plan => <article key={plan.name}>
+        <h3>{plan.name}</h3>
+        <p className="sl-plan-price"><small>A partir de</small><strong>{plan.price}</strong></p>
+        <p>{plan.scope}</p>
+        <Link className="sl-button" href={contact}>{plan.cta} <Arrow /></Link>
+      </article>)}</div>
+      <p className="sl-plan-note">Valores de criação conforme o escopo. Hospedagem, domínio, manutenção e integrações são definidos na proposta.</p>
+    </div>
+  </section>;
+}
+
+function OfferStories() {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [liked, setLiked] = useState<number[]>([]);
+  const shown = useRef(0);
+  const pending = useRef<number | undefined>(undefined);
+
+  function changeStory(position: number) {
+    if (position === shown.current || pending.current !== undefined) return;
+    setLiked(items => items.includes(shown.current) ? items : [...items, shown.current]);
+    const delay = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 240;
+    pending.current = window.setTimeout(() => {
+      pending.current = undefined;
+      shown.current = position;
+      setIndex(position);
+    }, delay);
+  }
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const story = stories[index];
+  const track = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const section = track.current;
+    const panel = stage.current;
+    if (!section || !panel) return;
+    const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+    let frame = 0;
+    function measure() {
+      section?.style.setProperty("--story-stage-height", `${panel?.offsetHeight ?? 0}px`);
+      update();
+    }
+    function update() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!section || !panel || !motion.matches || paused) return;
+        const distance = section.offsetHeight - panel.offsetHeight;
+        if (distance <= 0) return;
+        const inset = parseFloat(getComputedStyle(panel).top);
+        const progress = clamp((inset - section.getBoundingClientRect().top) / distance);
+        changeStory(Math.round(progress * (stories.length - 1)));
+      });
+    }
+    addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    measure();
+    return () => {
+      observer.disconnect();
+      removeEventListener("scroll", update);
+      cancelAnimationFrame(frame);
+    };
+  }, [paused, index]);
+
+  useEffect(() => () => window.clearTimeout(pending.current), []);
+
+  function select(next: number) {
+    const position = Math.max(0, Math.min(stories.length - 1, next));
+    changeStory(position);
+    const section = track.current;
+    const panel = stage.current;
+    if (!section || !panel) return;
+    const distance = section.offsetHeight - panel.offsetHeight;
+    if (distance <= 0) return;
+    const inset = parseFloat(getComputedStyle(panel).top);
+    window.scrollTo({ top: scrollY + section.getBoundingClientRect().top - inset + distance * position / (stories.length - 1), behavior: "instant" });
+  }
+  const go = (direction: number) => select(index + direction);
+
+  return <div ref={track} className="sl-story-track"><div ref={stage} className="sl-story-stage">
+    <h2 id="sl-story-title">O que sua empresa<br /><em>precisa agora?</em></h2>
+    <div className="sl-stories" role="region" aria-labelledby="sl-story-title"
+    onKeyDown={event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      go(event.key === "ArrowLeft" ? -1 : 1);
+    }}
+    onTouchStart={event => {
+      const finger = event.touches[0];
+      touch.current = { x: finger.clientX, y: finger.clientY };
+    }}
+    onTouchEnd={event => {
+      const start = touch.current;
+      touch.current = null;
+      if (!start) return;
+      const finger = event.changedTouches[0];
+      const dx = finger.clientX - start.x;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(finger.clientY - start.y)) go(dx < 0 ? 1 : -1);
+    }}>
+    <div className="sl-story-progress" aria-label="Escolher story">{stories.map((item, position) =>
+      <button key={item.title} type="button" aria-label={item.title} aria-current={position === index ? "step" : undefined} onClick={() => select(position)} />)}</div>
+    <div className="sl-story-profile">
+      <Image src="/sysney-cisne.svg" alt="" width={32} height={32} /><strong>sysneybr</strong>
+      <button type="button" className="sl-social-action" aria-label={paused ? "Retomar avanço pela rolagem" : "Pausar avanço pela rolagem"} aria-pressed={paused} onClick={() => {
+        window.clearTimeout(pending.current);
+        pending.current = undefined;
+        setPaused(!paused);
+      }}><svg viewBox="0 0 24 24" aria-hidden="true">{paused
+        ? <path d="m8 5 12 7-12 7z" />
+        : <><rect x="7" y="5" width="3.5" height="14" rx="1.2" /><rect x="13.5" y="5" width="3.5" height="14" rx="1.2" /></>}</svg></button>
+      <details className="sl-story-options"><summary className="sl-social-action" aria-label="Mais opções">···</summary><div className="sl-story-note"><strong>Sobre este story</strong><p>Cada tela mostra um caminho que a SYSNEY pode criar com você. Role para explorar os cinco ou use as barras para escolher por onde começar.</p></div></details>
+    </div>
+    <div className="sl-story-slide" key={story.title}>
+      <div className={index === 1 ? "sl-story-image sl-story-comparison" : "sl-story-image"}>
+        {index === 1 && <Image src="/cases/sysney/antes-home.png" alt="Página inicial anterior da SYSNEY" width={1905} height={1080} sizes="(max-width:759px) 90vw, 50vw" />}
+        <Image src={story.image.src} alt={story.image.name} width={story.image.width} height={story.image.height} sizes="(max-width:759px) 90vw, 50vw" />
+      </div>
+      <div className="sl-story-copy">
+        <h3>{story.title}</h3><p>{story.description}</p><Link className="sl-button" href={story.href}>{story.label} <Arrow /></Link>
+      </div>
+    </div>
+    <div className="sl-story-actions" key={index}>
+      <ReplyBox />
+      <button type="button" className="sl-social-action sl-story-heart" aria-label="Curtir story" aria-pressed={liked.includes(index)} onClick={() => setLiked(items => items.includes(index) ? items.filter(item => item !== index) : [...items, index])}><Heart /></button>
+      <ShareAction anchor="#sl-servicos" />
+    </div>
+    <div className="sl-story-navigation">
+      <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Story anterior">←</button>
+      <span aria-live="polite">{index + 1} de {stories.length} · {story.title}</span>
+      <button type="button" onClick={() => go(1)} disabled={index === stories.length - 1} aria-label="Próximo story">→</button>
+    </div>
+  </div>
+    <div className="sl-delivery"><p>Seu site no ar<br /><strong>em até 3 dias úteis.</strong></p><div><p>A IA torna a produção mais ágil e permite um investimento mais acessível. A proposta define exatamente o que será entregue.</p><small>Prazo para projetos de escopo simples, após aprovação e recebimento dos materiais e acessos. Experiências exclusivas e integrações têm cronograma próprio.</small></div></div>
+  </div></div>;
+}
+
 export default function SitesLab() {
   const source = useRef<HTMLElement | null>(null);
   const [selected, setSelected] = useState(projects[0]);
@@ -91,10 +390,9 @@ export default function SitesLab() {
     const swan = host.querySelector<HTMLElement>(".sl-wing-swan")!;
     const windows = [...host.querySelectorAll<HTMLElement>(".sl-floating-project")];
     const beats = Array.from(host.querySelectorAll<HTMLElement>(
-      ".sl-clients h2, .sl-section-heading p, .sl-client-case, .sl-brand-list span, .sl-manifesto h2 span, .sl-manifesto h2 em, .sl-manifesto p, .sl-process-intro h2, .sl-process-intro p, .sl-process-steps li, .sl-comparison h2, .sl-offer h2, .sl-offer-paths a, .sl-delivery, .sl-faq h2, .sl-faq details, .sl-final h2, .sl-final .sl-wrap > p, .sl-final .sl-button"
+      ".sl-clients h2, .sl-section-heading p, .sl-client-case, .sl-brand-list span, .sl-manifesto h2 span, .sl-manifesto h2 em, .sl-manifesto p, .sl-process-steps li, .sl-comparison h2, .sl-faq h2, .sl-faq details, .sl-final h2, .sl-final .sl-wrap > p, .sl-final .sl-button"
     ));
     const steps = beats.filter(node => node.matches(".sl-process-steps li"));
-    const offers = beats.filter(node => node.matches(".sl-offer-paths a"));
     const finale = host.querySelector<HTMLElement>(".sl-final")!;
     const closingWing = finale.querySelector<HTMLElement>(".sl-closing-wing")!;
     let finaleTop = 0;
@@ -131,10 +429,9 @@ export default function SitesLab() {
           question = node;
           questionDistance = Math.abs(center - line);
         }
-        const offer = offers.indexOf(node);
-        const panel = offer >= 0 || steps.includes(node);
-        const delay = offer >= 0 && width >= 760 ? offer * viewport * .075 : 0;
-        const entry = smooth((scrollY + viewport - top - delay) / (panel ? viewport * .52 : Math.min(viewport * .26, 190)));
+        const panel = steps.includes(node);
+        if (panel && top + size < scrollY + viewport * .35 && top + size > scrollY) node.setAttribute("data-liked", "");
+        const entry = smooth((scrollY + viewport - top) / (panel ? viewport * .52 : Math.min(viewport * .26, 190)));
         const exit = smooth((top + size - scrollY) / Math.min(viewport * .2, 150));
         const exposure = Math.min(entry, exit).toFixed(3);
         const phase = entry < exit ? "in" : "out";
@@ -324,13 +621,32 @@ export default function SitesLab() {
       </svg><div className="sl-wrap"><h2><span>Seu próximo cliente</span><br /><span>ainda não conhece</span><br /><em>o seu melhor.</em></h2><p>Seu site pode ser o primeiro encontro. Nós cuidamos para que ele mostre quem você é, o que faz e por que vale a pena conversar.</p><a href="#sl-projects" className="sl-circle-link" aria-label="Conhecer projetos"><Arrow down /></a></div><Image className="sl-swan" src="/sysney-cisne.svg" alt="" width={500} height={500} /></section>
 
     <section id="sl-method" className="sl-process sl-wrap">
-      <div className="sl-process-intro"><h2>A IA acelera.<br /><em>A SYSNEY dá direção.</em></h2><p>Menos tempo em tarefas repetitivas. Mais atenção ao que faz seu site ser seu.</p></div>
+      <div className="sl-process-intro"><h2>A IA acelera.<br /><em>A SYSNEY dá direção.</em></h2><p>Menos tempo em tarefas repetitivas. Mais atenção ao que faz seu site ser seu.</p><div className="sl-process-mark" aria-hidden="true">
+        <div className="sl-process-swan" />
+        <div className="sl-process-route"><span>Entender</span><span>Criar</span><span>Refinar</span><span>Validar</span></div>
+      </div></div>
       <ol className="sl-process-steps">{[
         ["Entender antes de criar.", "Sua empresa, seu público e o próximo passo que o visitante precisa dar. O projeto começa por essa conversa."],
         ["Criar com inteligência.", "A IA apoia a exploração visual, o conteúdo e o desenvolvimento. A identidade e o objetivo do projeto orientam as escolhas."],
         ["Refinar com cuidado.", "Revisamos textos, navegação, imagens e a experiência no celular. Cada detalhe precisa funcionar no conjunto."],
         ["Validar para entregar.", "Conferimos funcionamento, carregamento e os caminhos de contato. Você acompanha a prévia antes da publicação."],
-      ].map(([title, text], index) => <li key={title}><span className="sl-step-number" aria-hidden="true">0{index + 1}</span><h3>{title}</h3><p>{text}</p></li>)}</ol>
+      ].map(([title, text], index) => <li key={title} id={`sl-post-${index + 1}`}>
+        <article className="sl-feed-post" aria-label={title}>
+        <header className="sl-post-header">
+          <Image src="/sysney-cisne.svg" alt="" width={36} height={36} />
+          <div><strong>sysneybr</strong><span>Como criamos</span></div>
+          <span className="sl-post-position">{index + 1}/4</span>
+        </header>
+        <div className="sl-post-art">
+          <h3>{title}</h3>
+          <Image src={projects[[0, 2, 1, 5][index]].src} alt="" width={638} height={420} sizes="(max-width:759px) 85vw, 40vw" />
+        </div>
+        <PostActions index={index} />
+        <p className="sl-post-caption"><strong>sysneybr</strong> {text}
+          {index === 2 && <a className="sl-post-mini-link" href="#mini-site">Veja o mini-site criado para o Agora Tem Play <Arrow /></a>}
+        </p>
+        </article>
+      </li>)}</ol>
     </section>
 
     <section className="sl-comparison"><div className="sl-wrap"><div className="sl-section-heading"><h2>A mudança<br /><em>pode ser vista.</em></h2><p>O próprio site da SYSNEY passou por essa transformação: identidade, clareza e novos caminhos para conhecer nossas soluções.</p></div>
@@ -348,11 +664,10 @@ export default function SitesLab() {
       </div><p className="sl-comparison-note">Comparativo visual real. As imagens não representam resultados de vendas medidos.</p>
     </div></section>
 
-    <section className="sl-offer sl-wrap"><h2>O que sua empresa<br /><em>precisa agora?</em></h2><div className="sl-offer-paths">
-      <Link href={contact}><h3>Criar meu site</h3><p>Um site institucional, portfólio ou página de divulgação com a sua identidade.</p><Arrow /></Link>
-      <Link href="/contato?interesse=remodelacao-de-sites&origem=laboratorio-sites-ia"><h3>Remodelar meu site</h3><p>Reorganizar a mensagem, atualizar a apresentação e melhorar a navegação.</p><Arrow /></Link>
-      <Link href={contact + "&projeto=especial"}><h3>Ir além do básico</h3><p>Uma experiência interativa ou funcionalidades próprias, com escopo sob medida.</p><Arrow /></Link>
-    </div><div className="sl-delivery"><p>Seu site no ar<br /><strong>em até 3 dias úteis.</strong></p><div><p>A IA torna a produção mais ágil e permite um investimento mais acessível. A proposta define exatamente o que será entregue.</p><small>Prazo para projetos de escopo simples, após aprovação e recebimento dos materiais e acessos. Experiências exclusivas e integrações têm cronograma próprio.</small></div></div></section>
+    <section id="sl-servicos" className="sl-offer sl-wrap"><OfferStories /></section>
+
+    <MiniSiteShowcase />
+    <SitePlans />
 
     <section id="perguntas" className="sl-faq sl-wrap"><header><h2>Antes de<br /><em>começar.</em></h2><svg className="sl-faq-waves" viewBox="0 0 320 110" aria-hidden="true">{Array.from({length: 9}, (_, i) => <path key={i} d={`M-10 ${85+i*2} C65 ${85+i*3} 88 ${5+i*2} 158 ${36+i*4} S250 ${100-i*2} 335 ${8+i*3}`} />)}</svg></header><div>{[
       ["Preciso ter os textos e as imagens?", "Podemos apoiar a organização e a produção do conteúdo. Você fornece as informações corretas sobre sua empresa e aprova o material. Fotos e identidade disponíveis ajudam a dar personalidade ao projeto."],
