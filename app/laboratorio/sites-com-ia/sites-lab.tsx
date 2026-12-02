@@ -146,9 +146,9 @@ function MiniSiteShowcase() {
         <div className="sl-mini-copy">
           <h2>Um mini-site<br /><em>no link da bio.</em></h2>
           <p>No Agora Tem Play, cada arena pode ter sua própria página para apresentar o espaço, os horários e o atendimento.</p>
-          <p className="sl-mini-caption" aria-live="polite">{item.description}</p>
           <a href="#planos" className="sl-button">Ver planos <Arrow /></a>
         </div>
+        <div className="sl-mini-preview">
         <div className="sl-mini-reel" role="region" aria-label="Stories verticais do mini-site">
           <div className="sl-mini-island" aria-hidden="true" />
           <div className="sl-mini-progress" aria-hidden="true">{miniSiteScenes.map((option, index) =>
@@ -181,6 +181,8 @@ function MiniSiteShowcase() {
             <button key={option.src} type="button" aria-pressed={scene === index} onClick={() => select(index)}>{option.label}</button>)}</div>
           <div className="sl-mini-home-indicator" aria-hidden="true" />
         </div>
+        <p className="sl-mini-caption" aria-live="polite">{item.description}</p>
+        </div>
       </div>
     </div>
   </section>;
@@ -211,16 +213,18 @@ function OfferStories() {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [liked, setLiked] = useState<number[]>([]);
+  const [leaving, setLeaving] = useState(false);
   const shown = useRef(0);
   const pending = useRef<number | undefined>(undefined);
 
   function changeStory(position: number) {
     if (position === shown.current || pending.current !== undefined) return;
-    setLiked(items => items.includes(shown.current) ? items : [...items, shown.current]);
-    const delay = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 240;
+    setLeaving(true);
+    const delay = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 380;
     pending.current = window.setTimeout(() => {
       pending.current = undefined;
       shown.current = position;
+      setLeaving(false);
       setIndex(position);
     }, delay);
   }
@@ -303,6 +307,7 @@ function OfferStories() {
       <button type="button" className="sl-social-action" aria-label={paused ? "Retomar avanço pela rolagem" : "Pausar avanço pela rolagem"} aria-pressed={paused} onClick={() => {
         window.clearTimeout(pending.current);
         pending.current = undefined;
+        setLeaving(false);
         setPaused(!paused);
       }}><svg viewBox="0 0 24 24" aria-hidden="true">{paused
         ? <path d="m8 5 12 7-12 7z" />
@@ -320,7 +325,7 @@ function OfferStories() {
     </div>
     <div className="sl-story-actions" key={index}>
       <ReplyBox />
-      <button type="button" className="sl-social-action sl-story-heart" aria-label="Curtir story" aria-pressed={liked.includes(index)} onClick={() => setLiked(items => items.includes(index) ? items.filter(item => item !== index) : [...items, index])}><Heart /></button>
+      <button type="button" className="sl-social-action sl-story-heart" data-leaving={leaving} aria-label="Curtir story" aria-pressed={liked.includes(index)} onClick={() => setLiked(items => items.includes(index) ? items.filter(item => item !== index) : [...items, index])}><Heart /></button>
       <ShareAction anchor="#sl-servicos" />
     </div>
     <div className="sl-story-navigation">
@@ -409,6 +414,8 @@ export default function SitesLab() {
         return { node, top, size: node.offsetHeight, previous: "" };
       });
     }
+    const seenPosts = new WeakSet<HTMLElement>();
+    const processIntro = host.querySelector<HTMLElement>(".sl-process-intro")!;
     function paintBeats() {
       const viewport = document.documentElement.clientHeight;
       const line = scrollY + viewport * .46;
@@ -430,7 +437,12 @@ export default function SitesLab() {
           questionDistance = Math.abs(center - line);
         }
         const panel = steps.includes(node);
-        if (panel && top + size < scrollY + viewport * .35 && top + size > scrollY) node.setAttribute("data-liked", "");
+        if (panel) {
+          const remaining = top + size - scrollY;
+          const exitLine = width < 760 ? processIntro.offsetHeight + 154 : viewport * .31;
+          if (remaining > exitLine + 40 && remaining < viewport) seenPosts.add(node);
+          if (seenPosts.has(node) && remaining <= exitLine && remaining > exitLine - 70) node.setAttribute("data-liked", "");
+        }
         const entry = smooth((scrollY + viewport - top) / (panel ? viewport * .52 : Math.min(viewport * .26, 190)));
         const exit = smooth((top + size - scrollY) / Math.min(viewport * .2, 150));
         const exposure = Math.min(entry, exit).toFixed(3);
