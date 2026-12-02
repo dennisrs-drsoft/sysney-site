@@ -23,6 +23,17 @@ function Arrow({ down = false }: { down?: boolean }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={down ? "sl-arrow sl-arrow-down" : "sl-arrow"}><path d="M5 19 19 5M5 5h14v14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
+function BrowserBar({ title }: { title: string }) {
+  return <div className="sl-window-top"><span className="sl-window-lights" aria-hidden="true"><i /><i /><i /></span><span>{title}</span><Arrow /></div>;
+}
+
+const wingProjects = [...projects.filter(project => project.name !== "SYSNEY"), projects[2]];
+
+function wingPose(index: number) {
+  const spread = index * 2 / (projects.length - 1);
+  return { x: .635 + spread * .016, y: .295 + spread * .115, angle: 33 - spread * 9 };
+}
+
 export default function SitesLab() {
   const source = useRef<HTMLElement | null>(null);
   const [selected, setSelected] = useState(projects[0]);
@@ -85,6 +96,7 @@ export default function SitesLab() {
     const steps = beats.filter(node => node.matches(".sl-process-steps li"));
     const offers = beats.filter(node => node.matches(".sl-offer-paths a"));
     const finale = host.querySelector<HTMLElement>(".sl-final")!;
+    const closingWing = finale.querySelector<HTMLElement>(".sl-closing-wing")!;
     let finaleTop = 0;
     let layout: { node: HTMLElement; top: number; size: number; previous: string }[] = [];
     let activeStep: HTMLElement | undefined;
@@ -181,6 +193,12 @@ export default function SitesLab() {
       rowStep = (proof.offsetTop - (mobile ? 20 : 10) - galleryRowTop) / (mobile ? 3 : 2);
       const bar = windows[0].querySelector<HTMLElement>(".sl-window-top")!.offsetHeight;
       endWidth = Math.max(1, Math.min(width * .89 / (mobile ? 2 : 3) - 10, (rowStep - bar - 10) * 16 / 9));
+      const windowWidth = mobile ? mobileFanWidth : width * .255;
+      const swanWidth = mobile ? windowWidth * 1.16 : Math.min(width * .28, height * .515);
+      closingWing.style.setProperty("--closing-card-width", `${windowWidth}px`);
+      closingWing.style.setProperty("--closing-bird-width", `${swanWidth}px`);
+      closingWing.style.setProperty("--closing-bar-height", `${bar}px`);
+      closingWing.style.setProperty("--closing-card-offset", `${(windowWidth * 9 / 16 + (mobile ? 22 : 86)) * .22}px`);
       measureBeats();
       dirty = true;
       wake();
@@ -228,15 +246,16 @@ export default function SitesLab() {
           const arc = 4 * t * (1 - t);
           const cardWidth = beginWidth + (endWidth - beginWidth) * t;
           // The right edge of the closed fan meets the wing inside the logo.
-          const x0 = birdLeft + birdWidth * (.635 + i * .016) - beginWidth * .95;
-          const y0 = startY + birdWidth * (.295 + i * .115) - cardHeight * .22;
+          const pose = wingPose(index);
+          const x0 = birdLeft + birdWidth * pose.x - beginWidth * .95;
+          const y0 = startY + birdWidth * pose.y - cardHeight * .22;
           const x1 = width * .055 + (index % columns) * (width * .89 - endWidth) / (columns - 1);
           const y1 = galleryRowTop + Math.floor(index / columns) * rowStep;
           // Separate the tips vertically before the cards travel across the stage.
           const x = x0 + (x1 - x0) * t * t;
           const arcHeight = birdWidth * (-.24 + i * .08);
           const y = y0 + (y1 - y0) * t - arc * arcHeight;
-          const angle = (33 - i * 9) * (1 - t) + arc * (16 - i * 13);
+          const angle = pose.angle * (1 - t) + arc * (16 - i * 13);
           node.style.width = cardWidth + "px";
           node.style.transform = `translate3d(${x}px,${y}px,0) perspective(900px) rotateY(${arc * (13 - i * 8)}deg) rotate(${angle}deg)`;
         });
@@ -279,8 +298,8 @@ export default function SitesLab() {
         <Image className="sl-wing-swan" src="/sysney-cisne.svg" alt="" width={475} height={575} priority />
         <span id="sl-projects" className="sl-gallery-anchor" aria-hidden="true" />
         <div className="sl-floating-projects" aria-label="Projetos desenvolvidos pela SYSNEY">
-          {projects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${i}`} key={project.name} style={{zIndex: 3 + i}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
-            <div className="sl-window-top"><span className="sl-window-lights" aria-hidden="true"><i /><i /><i /></span><span>{project.name}</span><Arrow /></div>
+          {wingProjects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${i}`} key={project.name} style={{zIndex: 3 + i}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
+            <BrowserBar title={project.name} />
             <Image src={project.src} alt={`Site ${project.name} desenvolvido pela SYSNEY`} width={project.width} height={project.height} priority sizes="(max-width: 759px) 76vw, 29vw" />
             <div className="sl-window-caption"><strong>{project.name}</strong><span>{project.action} ↗</span></div>
           </button>)}
@@ -293,7 +312,7 @@ export default function SitesLab() {
     <section id="sl-content" className="sl-clients sl-wrap">
       <div className="sl-section-heading"><h2>Grandes marcas.<br /><em>Relações de verdade.</em></h2><p>A SYSNEY desenvolve o SISBlink para quem vende moda no atacado. Veja como a identidade de dois dos nossos clientes aparece na plataforma.</p></div>
       <div className="sl-client-cases">{[projects[4], projects[3]].map(project => <button className="sl-client-case" key={project.name} type="button" onClick={event => explain(project,event.currentTarget)} aria-haspopup="dialog" aria-label={`Conhecer o ambiente SISBlink da ${project.name}`}>
-        <div className="sl-window-top"><span className="sl-window-lights" aria-hidden="true"><i /><i /><i /></span><span>{project.name}</span><Arrow /></div>
+        <BrowserBar title={project.name} />
         <Image src={project.src} alt="" width={project.width} height={project.height} sizes="(max-width:759px) 88vw, 44vw" />
       </button>)}</div>
       <p className="sl-client-label">Também são clientes da SYSNEY</p>
@@ -345,7 +364,18 @@ export default function SitesLab() {
 
     <footer id="proximo-projeto" className="sl-final"><div className="sl-wrap"><div className="sl-closing-wing" aria-hidden="true">
       <Image className="sl-closing-bird" src="/sysney-cisne.svg" alt="" width={475} height={575} />
-      {projects.slice(0,3).map(project => <Image className="sl-closing-feather" key={project.name} src={project.src} alt="" width={project.width} height={project.height} sizes="(max-width:759px) 42vw, 21vw" />)}
+      {wingProjects.map((project, index) => {
+        const pose = wingPose(index);
+        return <div className="sl-closing-feather" key={project.name} style={{
+          right: `calc(var(--closing-bird-width, 60%) * ${1 - pose.x} - var(--closing-card-width, 52%) * .05)`,
+          top: `calc(var(--closing-bird-width, 60%) * ${pose.y + .53} - var(--closing-card-offset, 0px))`,
+          transform: `rotate(calc(${pose.angle}deg + ${14 - index * 6}deg * (1 - var(--wing-close, 1))))`,
+          translate: `calc(${(index - 2.5) * 8}% * (1 - var(--wing-close, 1))) 0`,
+        }}>
+          <BrowserBar title={project.name} />
+          <Image src={project.src} alt="" width={project.width} height={project.height} sizes="(max-width:759px) 42vw, 21vw" />
+        </div>;
+      })}
     </div><h2>O próximo projeto<br />pode ser <em>o seu.</em></h2><p>Conte o que sua empresa faz.<br />Vamos encontrar a melhor forma de mostrar.</p><Link className="sl-button" href={contact}>Vamos criar seu site <Arrow /></Link><div className="sl-footer-line"><Link href="/">SYSNEY Informática</Link><span>Experiência que dá forma ao próximo passo.</span><a href="#">Voltar ao início <Arrow /></a></div></div></footer>
     <div className="sl-lab-label">Laboratório SYSNEY · Prévia para avaliação</div>
     <dialog ref={dialog} className="sl-case-dialog" aria-labelledby="sl-case-name" onCancel={event => { event.preventDefault(); moveDialog(true); }} onClick={event => { if (event.target === event.currentTarget) moveDialog(true); }}>
