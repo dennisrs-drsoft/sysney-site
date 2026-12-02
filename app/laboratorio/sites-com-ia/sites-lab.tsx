@@ -34,6 +34,29 @@ function wingPose(index: number) {
   return { x: .635 + spread * .016, y: .295 + spread * .115, angle: 33 - spread * 9 };
 }
 
+function flapWing(button: HTMLButtonElement, group: HTMLElement | null, featherSelector: string) {
+  if (!group || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const feathers = Array.from(group.querySelectorAll<HTMLElement>(featherSelector));
+  if (button.getAnimations().some(animation => animation.id === "sysney-flap")) return;
+
+  const timing = { duration: 620, easing: "ease-in-out", composite: "add" } as const;
+  button.animate([
+    { transform: "translateY(0)" },
+    { transform: "translateY(-4px)", offset: .28 },
+    { transform: "translateY(2px)", offset: .60 },
+    { transform: "translateY(0)" },
+  ], { ...timing, id: "sysney-flap" });
+  feathers.forEach((feather, index) => {
+    const lift = 10 + (feathers.length - index) * .8;
+    feather.animate([
+      { transform: "rotate(0deg) scaleY(1)" },
+      { transform: `rotate(${lift}deg) scaleY(.94)`, offset: .28 },
+      { transform: "rotate(-7deg) scaleY(.98)", offset: .60 },
+      { transform: "rotate(0deg) scaleY(1)" },
+    ], { ...timing, delay: index * 9, id: "sysney-flap" });
+  });
+}
+
 const stories = [
   { title: "Quero apresentar meu trabalho.", description: "Como no portfólio da Meih Carvalho, o visitante conhece seu trabalho e encontra um caminho claro para entrar em contato.", image: projects[0], label: "Criar meu site", href: contact },
   { title: "Meu site precisa evoluir.", description: "Veja como a remodelação da SYSNEY organizou os serviços e abriu novos caminhos para conversar com a equipe.", image: projects[2], label: "Remodelar meu site", href: "/contato?interesse=remodelacao-de-sites&origem=laboratorio-sites-ia" },
@@ -514,6 +537,7 @@ export default function SitesLab() {
         const galleryStart = .25;
         stage.style.setProperty("--gallery-light", String(smooth((current - .16) / .17)));
         stage.dataset.gallery = String(current >= galleryStart);
+        (swan as HTMLButtonElement).disabled = current >= galleryStart;
         const exit = Math.max(0, scrollY - start - length);
         stage.style.visibility = scrollY > start + track.offsetHeight ? "hidden" : "visible";
         stage.style.transform = exit ? `translate3d(0,${-exit}px,0)` : "none";
@@ -595,7 +619,10 @@ export default function SitesLab() {
           <a className="sl-text-link" href="#sl-projects">Conheça nossos projetos <Arrow down /></a>
         </div>
         <div className="sl-gallery-label"><h2>O que seu site<br /><em>convida a fazer?</em></h2><p>Escolha uma tela para conhecer o projeto.</p></div>
-        <Image className="sl-wing-swan" src="/sysney-cisne.svg" alt="" width={475} height={575} priority />
+        <button className="sl-wing-swan sl-swan-trigger" type="button" aria-label="Animar as asas do cisne" onClick={event => {
+          const stage = event.currentTarget.closest<HTMLElement>(".sl-stage");
+          if (stage?.dataset.gallery !== "true") flapWing(event.currentTarget, stage, ".sl-floating-project");
+        }}><Image src="/sysney-cisne.svg" alt="" width={475} height={575} priority /></button>
         <span id="sl-projects" className="sl-gallery-anchor" aria-hidden="true" />
         <div className="sl-floating-projects" aria-label="Projetos desenvolvidos pela SYSNEY">
           {wingProjects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${i}`} key={project.name} style={{zIndex: 3 + i}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
@@ -680,11 +707,13 @@ export default function SitesLab() {
       ["Posso ver antes de publicar?", "Sim. Apresentamos uma prévia para avaliação. O escopo e as rodadas de ajustes são combinados na proposta antes do início."],
     ].map(([question, answer], index) => <details key={question}><summary><small>{["Materiais", "Prazo", "Design", "Serviços", "Aprovação"][index]}</small>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div></section>
 
-    <footer id="proximo-projeto" className="sl-final"><div className="sl-wrap"><div className="sl-closing-wing" aria-hidden="true">
-      <Image className="sl-closing-bird" src="/sysney-cisne.svg" alt="" width={475} height={575} />
+    <footer id="proximo-projeto" className="sl-final"><div className="sl-wrap"><div className="sl-closing-wing">
+      <button className="sl-closing-bird sl-swan-trigger" type="button" aria-label="Animar as asas do cisne no encerramento" onClick={event =>
+        flapWing(event.currentTarget, event.currentTarget.parentElement, ".sl-closing-feather")
+      }><Image src="/sysney-cisne.svg" alt="" width={475} height={575} /></button>
       {wingProjects.map((project, index) => {
         const pose = wingPose(index);
-        return <div className="sl-closing-feather" key={project.name} style={{
+        return <div className="sl-closing-feather" aria-hidden="true" key={project.name} style={{
           right: `calc(var(--closing-bird-width, 60%) * ${1 - pose.x} - var(--closing-card-width, 52%) * .05)`,
           top: `calc(var(--closing-bird-width, 60%) * ${pose.y + .53} - var(--closing-card-offset, 0px))`,
           transform: `rotate(calc(${pose.angle}deg + ${14 - index * 6}deg * (1 - var(--wing-close, 1))))`,
