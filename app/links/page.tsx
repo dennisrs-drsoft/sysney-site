@@ -64,7 +64,7 @@ export default function LinksPage() {
         <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">Desenvolvemos sites institucionais e páginas de divulgação com IA e revisão humana. Também remodelamos sites que já estão no ar.</p>
         <WebsiteProjects />
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3">
-          <Link href="/contato?origem=criacao-de-sites&interesse=criacao-de-sites" className={`inline-flex items-center gap-2 font-bold text-sky-200 ${cardFocus}`}>Quero criar meu site <Arrow /></Link>
+          <Link href="/criacao-de-sites" className={`inline-flex items-center gap-2 font-bold text-sky-200 ${cardFocus}`}>Conheça a criação de sites <Arrow /></Link>
           <Link href="/remodelacao-de-sites" className={`inline-flex items-center gap-2 font-bold text-sky-200 ${cardFocus}`}>Veja como remodelamos sites <Arrow /></Link>
         </div>
       </section>
