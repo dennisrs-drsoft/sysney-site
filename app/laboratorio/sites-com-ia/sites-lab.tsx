@@ -480,7 +480,7 @@ export default function SitesLab() {
       // Toolbar-only height changes must not reframe the touch choreography.
       if (!height || nextWidth !== width || matchMedia("(hover:hover) and (pointer:fine)").matches) {
         width = nextWidth;
-        height = Math.max(620, innerHeight);
+        height = Math.max(nextWidth < 760 ? 620 : 540, innerHeight);
         host.style.setProperty("--sl-height", `${height}px`);
       }
       start = track.getBoundingClientRect().top + scrollY;
@@ -502,9 +502,10 @@ export default function SitesLab() {
       rowStep = (proof.offsetTop - (mobile ? 20 : 10) - galleryRowTop) / (mobile ? 3 : 2);
       const bar = windows[0].querySelector<HTMLElement>(".sl-window-top")!.offsetHeight;
       endWidth = Math.max(1, Math.min(width * .89 / (mobile ? 2 : 3) - 10, (rowStep - bar - 10) * 16 / 9));
-      const windowWidth = mobile ? mobileFanWidth : width * .255;
-      const swanWidth = mobile ? windowWidth * 1.16 : Math.min(width * .28, height * .515);
+      const windowWidth = mobile ? mobileFanWidth : Math.min(width * .255, height * .395);
+      const swanWidth = mobile ? windowWidth * 1.16 : windowWidth * 1.1;
       closingWing.style.setProperty("--closing-card-width", `${windowWidth}px`);
+      finale.style.setProperty("--closing-art-height", `${Math.max(swanWidth * 1.22, windowWidth * 1.52)}px`);
       closingWing.style.setProperty("--closing-bird-width", `${swanWidth}px`);
       closingWing.style.setProperty("--closing-bar-height", `${bar}px`);
       closingWing.style.setProperty("--closing-card-offset", `${(windowWidth * 9 / 16 + (mobile ? 22 : 86)) * .22}px`);
@@ -534,14 +535,14 @@ export default function SitesLab() {
         galleryLabel.inert = !showGallery;
         galleryLabel.style.opacity = showGallery ? "1" : "0";
         galleryLabel.style.translate = showGallery ? `0 ${8 * (1 - smooth((current - galleryStart) / .09))}px` : "";
-        const beginWidth = mobile ? mobileFanWidth : width * .255;
-        const birdWidth = mobile ? beginWidth * 1.16 : Math.min(width * .28, height * .515);
+        const beginWidth = mobile ? mobileFanWidth : Math.min(width * .255, height * .395);
+        const birdWidth = mobile ? beginWidth * 1.16 : beginWidth * 1.1;
         const birdRight = width * (mobile ? .94 : .987);
         const birdLeft = birdRight - birdWidth;
         const cardHeight = beginWidth * 9 / 16 + (mobile ? 22 : 86);
         const startY = mobile
           ? mobileFanTop + beginWidth * .60 - birdWidth * .295 + cardHeight * .22
-          : height * .36;
+          : height * .36 - Math.max(0, 770 - height) * .22;
         const logoTop = height * .065;
         const logoWidth = Math.min(birdWidth, (galleryRowTop - logoTop - 24) * 475 / 575);
         const visibleWidth = birdWidth + (logoWidth - birdWidth) * spread;
@@ -558,7 +559,9 @@ export default function SitesLab() {
           const pose = wingPose(index);
           const x0 = birdLeft + birdWidth * pose.x - beginWidth * .95;
           const y0 = startY + birdWidth * pose.y - cardHeight * .22;
-          const x1 = width * .055 + (index % columns) * (width * .89 - endWidth) / (columns - 1);
+          const gap = mobile ? Math.max(10, Math.min(24, width * .89 - endWidth * columns)) : Math.min(40, width * .024);
+          const gridWidth = columns * endWidth + (columns - 1) * gap;
+          const x1 = (width - gridWidth) / 2 + (index % columns) * (endWidth + gap);
           const y1 = galleryRowTop + Math.floor(index / columns) * rowStep;
           // Separate the tips vertically before the cards travel across the stage.
           const x = x0 + (x1 - x0) * t * t;
