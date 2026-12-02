@@ -86,9 +86,11 @@ function PostActions({ index }: { index: number }) {
 }
 
 const miniSiteScenes = [
-  { label: "A arena", src: "arena", description: "Fotos, localização e espaços da arena em uma página feita para abrir pelo link da bio." },
-  { label: "Horários", src: "horarios", description: "O visitante consulta o horário de funcionamento antes de entrar em contato." },
-  { label: "Contato", src: "contato", description: "A página encaminha o visitante para o canal de atendimento escolhido." },
+  { label: "Arena", src: "01-apresentacao-da-arena", description: "Apresentação da Arena Brisa da Areia, com foto, localização e chamada para conhecer as atividades." },
+  { label: "Atividades", src: "02-atividades-e-atendimento", description: "Opções de day use, aluguel de quadras e aulas, com caminho para consultar a arena." },
+  { label: "Horários", src: "03-horarios-da-arena", description: "Horários de funcionamento da arena fictícia e orientação para consultar a disponibilidade." },
+  { label: "Estrutura", src: "04-estrutura-e-experiencia", description: "Fotos das quadras e da área de convivência, com detalhes da estrutura da arena." },
+  { label: "Contato", src: "05-contato-e-localizacao", description: "Canais de atendimento, localização e links da Arena Brisa da Areia." },
 ];
 
 function MiniSiteShowcase() {
@@ -149,36 +151,22 @@ function MiniSiteShowcase() {
           <a href="#planos" className="sl-button">Ver planos <Arrow /></a>
         </div>
         <div className="sl-mini-preview">
-        <div className="sl-mini-reel" role="region" aria-label="Stories verticais do mini-site">
+        <div className="sl-mini-reel" role="region" aria-label="Demonstração ilustrativa de uma arena fictícia do Agora Tem Play">
           <div className="sl-mini-island" aria-hidden="true" />
           <div className="sl-mini-progress" aria-hidden="true">{miniSiteScenes.map((option, index) =>
             <span key={option.src} data-complete={index <= scene} />)}</div>
           <header><strong>Agora Tem Play</strong><span aria-live="polite">{scene + 1} / {miniSiteScenes.length}</span><ShareAction anchor="#mini-site" /></header>
           <div className="sl-mini-screen" key={item.src}>
-            <small>Arena fictícia · Demonstração</small>
-            {scene === 0 && <>
-              <h3>Arena Brisa da Areia</h3>
-              <p>Beach tennis e bons encontros.</p>
-              <Image src="/cases/sysney/mini-site-quadra.webp" alt="Quadras de areia ao pôr do sol" width={262} height={207} sizes="270px" />
-            </>}
-            {scene === 1 && <>
-              <h3>Quando a casa abre</h3>
-              <dl className="sl-mini-hours">
-                <div><dt>Segunda a sexta</dt><dd>08h às 22h</dd></div>
-                <div><dt>Sábado</dt><dd>08h às 20h</dd></div>
-                <div><dt>Domingo e feriados</dt><dd>09h às 18h</dd></div>
-              </dl>
-              <p>Confirme a disponibilidade com a equipe da arena.</p>
-            </>}
-            {scene === 2 && <>
-              <h3>Converse com a arena</h3>
-              <p>Escolha o canal para combinar seu próximo jogo.</p>
-              <div className="sl-mini-channels"><span>WhatsApp da arena</span><span>Mensagens no ATP</span></div>
-              <p>Nenhuma mensagem é enviada pela demonstração.</p>
-            </>}
+            <Image
+              src={`/cases/sysney/atp/${item.src}.webp`}
+              alt={item.description}
+              width={1080}
+              height={1620}
+              sizes="(max-width:759px) 264px, 292px"
+            />
           </div>
           <div className="sl-mini-controls" role="group" aria-label="Telas do mini-site">{miniSiteScenes.map((option, index) =>
-            <button key={option.src} type="button" aria-pressed={scene === index} onClick={() => select(index)}>{option.label}</button>)}</div>
+            <button key={option.src} type="button" aria-label={option.label} title={option.label} aria-pressed={scene === index} onClick={() => select(index)}><span aria-hidden="true">{index + 1}</span></button>)}</div>
           <div className="sl-mini-home-indicator" aria-hidden="true" />
         </div>
         <p className="sl-mini-caption" aria-live="polite">{item.description}</p>
