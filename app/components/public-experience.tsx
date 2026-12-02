@@ -90,7 +90,7 @@ export function PublicExperience({ children }: { children: React.ReactNode }) {
     }
   }
 
-  if (isAdmin || pathname === "/laboratorio/sites-com-ia") return children;
+  if (isAdmin || pathname === "/criacao-de-sites") return children;
   return <div ref={root} className={`sysney-experience${paused ? " motion-paused" : ""}${sound ? " sound-enabled" : ""}`}
     onFocus={event => {
       if (classicSound && event.target.closest(feedbackSelector)) tone();

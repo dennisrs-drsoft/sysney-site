@@ -42,7 +42,7 @@ const stories = [
   { title: "Quero colocar meu site no ar logo.", description: "Sites de escopo simples podem ir ao ar em até três dias úteis após aprovação e recebimento dos materiais e acessos.", image: projects[2], label: "Conversar sobre meu site", href: contact },
 ];
 
-const publicLab = "https://www.sysney.com/laboratorio/sites-com-ia";
+const publicLab = "https://www.sysney.com/criacao-de-sites";
 
 function ShareAction({ anchor }: { anchor: string }) {
   const url = "https://wa.me/?text=" + encodeURIComponent(publicLab + anchor);
@@ -704,7 +704,6 @@ export default function SitesLab() {
         </div>;
       })}
     </div><h2>O próximo projeto<br />pode ser <em>o seu.</em></h2><p>Conte o que sua empresa faz.<br />Vamos encontrar a melhor forma de mostrar.</p><Link className="sl-button" href={contact}>Vamos criar seu site <Arrow /></Link><div className="sl-footer-line"><Link href="/">SYSNEY Informática</Link><span>Experiência que dá forma ao próximo passo.</span><a href="#">Voltar ao início <Arrow /></a></div></div></footer>
-    <div className="sl-lab-label">Laboratório SYSNEY · Prévia para avaliação</div>
     <dialog ref={dialog} className="sl-case-dialog" aria-labelledby="sl-case-name" onCancel={event => { event.preventDefault(); moveDialog(true); }} onClick={event => { if (event.target === event.currentTarget) moveDialog(true); }}>
       <div className="sl-case-content">
         <button type="button" className="sl-case-close" onClick={() => moveDialog(true)} autoFocus>Fechar ×</button>
