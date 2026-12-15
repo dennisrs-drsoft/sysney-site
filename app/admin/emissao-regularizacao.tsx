@@ -5,6 +5,8 @@ import type {RegularizacaoFiscal} from "@/lib/regularizacao-fiscal";
 import type {ConfiguracaoLoteFiscal,LoteEmissaoFiscal,ItemLoteFiscal} from "@/lib/regularizacao-emissao-modelo";
 import type {FiscalSP} from "@/lib/nfse-sp";
 import type {PerfilNacional} from "@/lib/nfse-nacional";
+import type {EmailCobranca} from "@/lib/emails-cobranca";
+import {retomadaLote} from "@/lib/regularizacao-etapas";
 import {lerRespostaAdmin} from "@/lib/admin-resposta";
 import {ConferenciaLote} from "./conferencia-lote";
 import {LeitorDocumento} from "../design-system/leitor-documentos";
@@ -23,18 +25,39 @@ export function EmissaoRegularizacaoPainel({empresa,registros,selecionados,aoSal
   const [ocupado,setOcupado]=useState(false),[mensagem,setMensagem]=useState(""),[falha,setFalha]=useState(false),[carregando,setCarregando]=useState(true);
   const seguir=useRef(false),confirmar=useConfirmarAdmin(),restaurado=useRef(false);
   const [etapa,setEtapa]=useState<"selecionar"|"preparar"|"emitir"|"documentos"|"emails">("selecionar");
+  const [retomando,setRetomando]=useState(false),consultaRetomada=useRef<AbortController|null>(null);
   const [conferenciaOcupada,setConferenciaOcupada]=useState(false),[emailAlterado,setEmailAlterado]=useState(false);
   const [resumoDocs,setResumoDocs]=useState<{conferidos:number;enviados:number}|null>(null),[documentoTeste,setDocumentoTeste]=useState<{id:string;tipo:"pdf"|"xml"}|null>(null);
   const resumoConferencia=useCallback((conferidos:number,enviados:number)=>setResumoDocs(prev=>prev?.conferidos===conferidos&&prev?.enviados===enviados?prev:{conferidos,enviados}),[]);
-  function ir(v:typeof etapa){if(ocupado||conferenciaOcupada||emailAlterado)return;setEtapa(v);try{sessionStorage.setItem(`regularizacao-etapa-${empresa}`,v);}catch{}requestAnimationFrame(()=>document.getElementById("regularizacao-etapas")?.scrollIntoView({behavior:"smooth",block:"start"}));}
+  function ir(v:typeof etapa){if(ocupado||conferenciaOcupada||retomando||emailAlterado)return;setEtapa(v);try{sessionStorage.setItem(`regularizacao-etapa-${empresa}`,v);}catch{}requestAnimationFrame(()=>document.getElementById("regularizacao-etapas")?.scrollIntoView({behavior:"smooth",block:"start"}));}
   const documento=editar?.itens[0]?.documento||(new Set(selecionados.map(r=>r.documento)).size===1?selecionados[0]?.documento:"");
   const url=`/api/admin/regularizacao-fiscal?empresa=${empresa}`;
   const atualizar=useCallback((l:LoteEmissaoFiscal)=>{setAtivo(l);setLotes(lista=>[l,...lista.filter(x=>x.id!==l.id)]);try{sessionStorage.setItem(`regularizacao-lote-${l.empresa}`,l.id);}catch{}},[]);
+  const retomarLote=useCallback(async(l:LoteEmissaoFiscal,signal?:AbortSignal)=>{
+    consultaRetomada.current?.abort();
+    const controller=new AbortController();consultaRetomada.current=controller;
+    const cancelamento=AbortSignal.any([controller.signal,...(signal?[signal]:[]),AbortSignal.timeout(45000)]);
+    setRetomando(true);setEditar(null);setResumoDocs(null);atualizar(l);
+    try{
+      let emails:EmailCobranca[]=[];
+      if(l.configuracao.ambiente!=="homologacao"&&l.itens.every(completed)){
+        const r=await fetch(`/api/admin/emails?empresa=${l.empresa}`,{cache:"no-store",signal:cancelamento});
+        const d=await lerRespostaAdmin<{emails:EmailCobranca[];erro?:string}>(r);
+        if(!r.ok||!Array.isArray(d.emails))throw Error(d.erro||"Não foi possível consultar os envios deste lote.");
+        emails=d.emails;
+      }
+      if(cancelamento.aborted)return;
+      const resumo=retomadaLote(l,emails);setResumoDocs(resumo);setEtapa(resumo.etapa);
+      try{sessionStorage.setItem(`regularizacao-etapa-${l.empresa}`,resumo.etapa);}catch{}
+    }catch(e){if(!controller.signal.aborted&&!signal?.aborted){setEtapa("selecionar");setFalha(true);setMensagem(`${e instanceof Error?e.message:"Consulta indisponível."} Os envios não foram alterados. Abra o lote novamente para consultar a etapa salva.`);}}
+    finally{if(!controller.signal.aborted)setRetomando(false);}
+  },[atualizar]);
+  useEffect(()=>()=>consultaRetomada.current?.abort(),[]);
   const carregar=useCallback(async(signal?:AbortSignal)=>{
-    try{const res=await fetch(url+(documento?`&documento=${encodeURIComponent(documento)}`:""),{cache:"no-store",signal:signal?AbortSignal.any([signal,AbortSignal.timeout(45000)]):AbortSignal.timeout(45000)});const d=await lerRespostaAdmin<{configuracao:ConfigServidor;lotes:LoteEmissaoFiscal[];erro?:string}>(res);if(!res.ok)throw Error(d.erro);if(!d.configuracao||!Array.isArray(d.lotes))throw Error("Atualize a API financeira para disponibilizar a emissão em lote.");if(signal?.aborted)return;setMeta(d.configuracao);setLotes(d.lotes);if(!restaurado.current){restaurado.current=true;try{const salvo=d.lotes.find(l=>l.id===sessionStorage.getItem(`regularizacao-lote-${empresa}`));if(salvo){setAtivo(salvo);const fase=sessionStorage.getItem(`regularizacao-etapa-${empresa}`);if(["emitir","documentos","emails"].includes(fase||""))setEtapa(fase as "emitir"|"documentos"|"emails");else setEtapa(salvo.itens.every(completed)?"documentos":"emitir");}}catch{}}if(!editar){const m=d.configuracao;setConfig({emissor:m.emissor,ambiente:"producao",...(m.emissor==="nacional"?{perfil:m.perfil||{...perfilNacionalVazio},endereco:m.endereco||{...enderecoFiscalVazio}}:{fiscal:m.fiscal?{...m.fiscal,dataEmissao:m.dataFiscal}:fiscalMunicipalVazio(m.regime,m.dataFiscal)})});}setFalha(false);}
+    try{const res=await fetch(url+(documento?`&documento=${encodeURIComponent(documento)}`:""),{cache:"no-store",signal:signal?AbortSignal.any([signal,AbortSignal.timeout(45000)]):AbortSignal.timeout(45000)});const d=await lerRespostaAdmin<{configuracao:ConfigServidor;lotes:LoteEmissaoFiscal[];erro?:string}>(res);if(!res.ok)throw Error(d.erro);if(!d.configuracao||!Array.isArray(d.lotes))throw Error("Atualize a API financeira para disponibilizar a emissão em lote.");if(signal?.aborted)return;setMeta(d.configuracao);setLotes(d.lotes);setFalha(false);if(!restaurado.current){restaurado.current=true;try{const salvo=d.lotes.find(l=>l.id===sessionStorage.getItem(`regularizacao-lote-${empresa}`));if(salvo)await retomarLote(salvo,signal);}catch{}}if(!editar){const m=d.configuracao;setConfig({emissor:m.emissor,ambiente:"producao",...(m.emissor==="nacional"?{perfil:m.perfil||{...perfilNacionalVazio},endereco:m.endereco||{...enderecoFiscalVazio}}:{fiscal:m.fiscal?{...m.fiscal,dataEmissao:m.dataFiscal}:fiscalMunicipalVazio(m.regime,m.dataFiscal)})});}}
     catch(e){if(!signal?.aborted){setFalha(true);setMensagem(e instanceof Error?e.message:"Não foi possível carregar os lotes.");}}
     finally{if(!signal?.aborted)setCarregando(false);}
-  },[url,documento,editar,empresa]);
+  },[url,documento,editar,empresa,retomarLote]);
   // Sincroniza a seleção com o emissor remoto; a limpeza cancela respostas da seleção anterior.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(()=>{const c=new AbortController();void carregar(c.signal);return()=>c.abort();},[carregar]);
@@ -73,18 +96,20 @@ export function EmissaoRegularizacaoPainel({empresa,registros,selecionados,aoSal
   function revisar(l:LoteEmissaoFiscal){setEtapa("preparar");setEditar(l);setAtivo(l);setConfig({...l.configuracao,ambiente:"producao"});setConferido(false);document.getElementById("preparacao-lote-fiscal")?.scrollIntoView({behavior:"smooth",block:"start"});}
   const alvo=editar?registros.filter(r=>editar.itens.some(i=>i.recebimentoId===r.id)):selecionados;
   const bloqueio=alvo.length>30?"Selecione até 30 pagamentos por lote.":new Set(alvo.map(r=>r.documento)).size>1?"Selecione um cliente por lote.":alvo.some(r=>r.nota||r.notasCandidatas.length)?"Há uma nota vinculada ou candidata na seleção. Confira antes de preparar.":"";
-  const busy=ocupado||conferenciaOcupada;
+  const busy=ocupado||conferenciaOcupada||retomando;
+  const loteEnviado=!!ativo?.itens.length&&resumoDocs?.enviados===ativo.itens.length;
   const confirmadas=ativo?.itens.filter(completed).length||0;
-  const fases=[{id:"selecionar",nome:"Selecionar",detalhe:`${selecionados.length} pagamento(s)`},{id:"preparar",nome:"Conferir prévias",detalhe:"Dados fiscais do lote"},{id:"emitir",nome:"Emitir notas",detalhe:ativo?`${confirmadas}/${ativo.itens.length} confirmadas`:"Após validar as prévias"},{id:"documentos",nome:"Conferir documentos",detalhe:resumoDocs?`${resumoDocs.conferidos}/${ativo?.itens.length||0} conferidas`:"PDF e XML de cada nota"},{id:"emails",nome:"Revisar e enviar",detalhe:resumoDocs?`${resumoDocs.enviados}/${ativo?.itens.length||0} aceitos`:"Mensagens do lote"}] as const;
+  const fases=[{id:"selecionar",nome:"Selecionar",detalhe:`${selecionados.length} pagamento(s)`},{id:"preparar",nome:"Conferir prévias",detalhe:"Dados fiscais do lote"},{id:"emitir",nome:"Emitir notas",detalhe:ativo?`${confirmadas}/${ativo.itens.length} confirmadas`:"Após validar as prévias"},{id:"documentos",nome:"Conferir documentos",detalhe:resumoDocs?`${resumoDocs.conferidos}/${ativo?.itens.length||0} conferidas`:"PDF e XML de cada nota"},{id:"emails",nome:loteEnviado?"Envios concluídos":"Revisar e enviar",detalhe:resumoDocs?`${resumoDocs.enviados}/${ativo?.itens.length||0} aceitos`:"Mensagens do lote"}] as const;
   return <section className={styles.root} aria-label="Regularização fiscal por etapas">
-    <nav className={styles.steps} id="regularizacao-etapas" aria-label="Etapas da regularização fiscal">{fases.map((f,n)=><button key={f.id} type="button" aria-current={etapa===f.id?"step":undefined} disabled={busy||emailAlterado||(f.id==="preparar"&&!alvo.length&&!ativo)||(n>=2&&!ativo)||(f.id==="emails"&&ativo?.configuracao.ambiente==="homologacao")} onClick={()=>ir(f.id)}><span>{n+1}</span><span><strong><span className={styles.desktopStep}>{f.nome}</span><span className={styles.mobileStep}>{["Selecionar","Prévias","Emitir","Documentos","E-mails"][n]}</span></strong><small>{f.detalhe}</small></span></button>)}</nav>
+    <nav className={styles.steps} id="regularizacao-etapas" aria-label="Etapas da regularização fiscal">{fases.map((f,n)=><button key={f.id} type="button" aria-current={etapa===f.id?"step":undefined} disabled={busy||emailAlterado||(f.id==="preparar"&&!alvo.length&&!ativo)||(n>=2&&!ativo)||(f.id==="emails"&&ativo?.configuracao.ambiente==="homologacao")} onClick={()=>ir(f.id)}><span>{n+1}</span><span><strong><span className={styles.desktopStep}>{f.nome}</span><span className={styles.mobileStep}>{["Selecionar","Prévias","Emitir","Documentos",loteEnviado?"Enviado":"E-mails"][n]}</span></strong><small>{f.detalhe}</small></span></button>)}</nav>
     {emailAlterado&&<p role="status" className={styles.notice}>Salve ou descarte as edições dos e-mails antes de trocar de etapa. As alterações ficam preservadas ao alternar entre as notas do lote.</p>}
     <div className={styles.panel}>
+      {retomando?<p className={styles.empty} role="status">Consultando documentos e envios salvos deste lote…</p>:<>
       {etapa==="selecionar"&&<>
         <div className={styles.heading}><div><h3>Escolha os pagamentos ou retome um lote</h3><p>Use os filtros somente para localizar o histórico. A preparação fiscal começa na próxima etapa.</p></div><span className={styles.badge}>1 nota por pagamento</span></div>
         {listagem}
         <div className={styles.actions}><p>{selecionados.length?`${selecionados.length} pagamento(s) selecionado(s), total ${moeda(selecionados.reduce((s,r)=>s+r.centavos,0))}. ${bloqueio}`:"Selecione os pagamentos pendentes. Você também pode abrir um lote já salvo abaixo."}</p><button type="button" className={styles.primary} disabled={busy||!selecionados.length||!!bloqueio} onClick={()=>{setEditar(null);ir("preparar");}}>Conferir seleção ({selecionados.length})</button></div>
-        <section className={styles.optional} aria-label="Lotes salvos"><div className={styles.heading}><div><h4>Retomar um lote salvo</h4><p>Os lotes são recuperados do sistema, inclusive depois de atualizar a página.</p></div><button className={styles.button} disabled={busy} onClick={()=>void carregar()}>Atualizar lotes</button></div>{carregando?<p role="status">Consultando lotes…</p>:!lotes.length?<p className={styles.empty}>Nenhum lote salvo nesta empresa. Selecione pagamentos para começar.</p>:<div className={styles.lots}>{lotes.map(l=><button type="button" key={l.id} className={styles.lot} disabled={busy} onClick={()=>{setEditar(null);setResumoDocs(null);atualizar(l);ir(l.itens.every(completed)&&l.configuracao.ambiente!=="homologacao"?"documentos":"emitir");}}><strong>{l.itens[0]?.cliente}</strong><small>{dataBr(l.dataFiscal)} · {l.itens.length} nota(s) · {moeda(l.itens.reduce((s,i)=>s+i.centavos,0))}<br/>{l.configuracao.ambiente==="homologacao"?"Homologação":`${l.itens.filter(completed).length}/${l.itens.length} notas confirmadas`} · Abrir lote</small></button>)}</div>}</section>
+        <section className={styles.optional} aria-label="Lotes salvos"><div className={styles.heading}><div><h4>Retomar um lote salvo</h4><p>Os lotes são recuperados do sistema, inclusive depois de atualizar a página.</p></div><button className={styles.button} disabled={busy} onClick={()=>void carregar()}>Atualizar lotes</button></div>{carregando?<p role="status">Consultando lotes…</p>:!lotes.length?<p className={styles.empty}>Nenhum lote salvo nesta empresa. Selecione pagamentos para começar.</p>:<div className={styles.lots}>{lotes.map(l=><button type="button" key={l.id} className={styles.lot} disabled={busy} onClick={()=>void retomarLote(l)}><strong>{l.itens[0]?.cliente}</strong><small>{dataBr(l.dataFiscal)} · {l.itens.length} nota(s) · {moeda(l.itens.reduce((s,i)=>s+i.centavos,0))}<br/>{l.configuracao.ambiente==="homologacao"?"Homologação":`${l.itens.filter(completed).length}/${l.itens.length} notas confirmadas`} · Abrir lote</small></button>)}</div>}</section>
         {planejamento&&<details className={styles.optional}><summary>Planejamento histórico e simulações anteriores</summary><div>{planejamento}</div></details>}
       </>}
       {etapa==="preparar"&&<div id="preparacao-lote-fiscal">
@@ -120,8 +145,9 @@ export function EmissaoRegularizacaoPainel({empresa,registros,selecionados,aoSal
         {documentoTeste&&<LeitorDocumento documento={{id:documentoTeste.id+documentoTeste.tipo,nome:`Teste de homologação.${documentoTeste.tipo}`,tipo:documentoTeste.tipo,url:url+`&lote=${ativo.id}&recebimentoId=${documentoTeste.id}&arquivo=${documentoTeste.tipo}`}}/>}
       </>:<ConferenciaLote key={ativo.id+"-documentos"} lote={ativo} modo="documentos" ocupado={ocupado} organizar={()=>void organizar(ativo)} continuar={()=>ir("emails")} aoResumo={resumoConferencia} aoOcupado={setConferenciaOcupada}/>)}
       {etapa==="emails"&&ativo&&<ConferenciaLote key={ativo.id+"-emails"} lote={ativo} modo="emails" ocupado={ocupado} organizar={()=>void organizar(ativo)} continuar={()=>ir("selecionar")} aoResumo={resumoConferencia} aoOcupado={setConferenciaOcupada} aoAlterado={setEmailAlterado}/>}
+      </>}
     </div>
-    {abrirFila&&etapa==="emails"&&!emailAlterado&&<div className={styles.actions}><p>As mesmas mensagens e documentos continuam disponíveis na fila de cobranças.</p><button className={styles.button} disabled={busy} onClick={abrirFila}>Abrir fila de cobranças</button></div>}
+    {abrirFila&&etapa==="emails"&&!retomando&&!emailAlterado&&<div className={styles.actions}><p>As mesmas mensagens e documentos continuam disponíveis na fila de cobranças.</p><button className={styles.button} disabled={busy} onClick={abrirFila}>Abrir fila de cobranças</button></div>}
     <MensagemAdmin mensagem={mensagem} aoFechar={()=>setMensagem("")} titulo={falha?"Confira a etapa do lote":"Emissão em lote"} subtitulo="Regularização fiscal · pagamentos já recebidos" tom={falha?"atencao":"info"}/>
   </section>;
 }

@@ -33,6 +33,12 @@ for(const [empresa,f] of Object.entries(states)){
   for(let n=0;n<12&&!l.itens.every(i=>i.status==='pronta');n++)l=await f.service.avancar(empresa,l.id,{modo:'validar',hash:l.hash},fixtureRequest);
   l=await f.service.aprovar(empresa,l.id,{hash:l.hash,confirmado:true},fixtureRequest);
   for(let n=0;n<12&&l.estado!=='concluido';n++)l=await f.service.avancar(empresa,l.id,{modo:'emitir',hash:l.hash},fixtureRequest);
+  if(process.env.REGULARIZACAO_PREVIEW_ENVIADO==='true')for(const row of f.table().rows.values()){
+    if(row.partitionKey!==`emails-${empresa}`)continue;
+    const e=JSON.parse(row.json);e.fluxo.documentos={hash:'fixture-conferida',por:'QA sintético',em:new Date().toISOString()};
+    e.status='aceito';e.tentativas=[{id:'fixture-envio',data:new Date().toISOString(),destino:e.para,assunto:e.assunto,html:'Prévia fictícia, sem envio externo.',status:'aceito',messageId:'fixture-sem-provedor'}];
+    row.json=JSON.stringify(e);
+  }
   for(let n=0;n<2;n++){
     const id=(n?'d':'c').repeat(64),r=f.source(id);
     Object.assign(r,{cliente:f.recebimentos[0].cliente,centavos:n?125000:96000,recebimento:n?'2025-04-10':'2025-03-10',competencia:n?'2025-04':'2025-03'});
@@ -92,6 +98,7 @@ const server=http.createServer(async(request,response)=>{
       if(request.method==='GET'&&url.pathname==='/api/admin/historico-inter')return respond(response,200,{cobrancas:[],cobertura:[]});
       if(url.pathname==='/api/admin/emails'){
         if(request.method==='GET'){
+          if(process.env.REGULARIZACAO_PREVIEW_EMAIL_ERRO==='true')return respond(response,503,{erro:'Consulta de envios indisponível nesta simulação.'});
           if(url.searchParams.has('anexo')){const e=vals(f,'emails-'+empresa).find(e=>e.id===url.searchParams.get('id'));if(!e)return respond(response,404,{erro:'Anexo sintetico nao encontrado.'});return responderArquivo(response,url.searchParams.get('anexo')==='xml'?'xml':'pdf',e.fluxo?.nota);}
           return respond(response,200,{emails:vals(f,'emails-'+empresa),remetente:'financeiro@example.invalid',auditoria:'auditoria@example.invalid'});
         }

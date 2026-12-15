@@ -55,3 +55,5 @@
 
 .receiptActions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:10px; flex-shrink:0; }.rowHeading>div:first-child { min-width:0; }.rowHeading strong { overflow-wrap:anywhere; }
 @media(max-width:780px) { .receiptActions { flex-shrink:1; justify-content:flex-start; }.rowHeading { flex-wrap:wrap; } }
+
+.sentDetails { margin:0; display:grid; gap:16px; padding:16px 0; border-block:1px solid #dfebef; }.sentDetails dt { font-size:12px; color:#526c78; }.sentDetails dd { margin:5px 0 0; font-size:14px; line-height:1.7; overflow-wrap:anywhere; }
