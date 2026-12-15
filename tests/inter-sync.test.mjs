@@ -4,7 +4,7 @@ import { executarSync as executarReal, solicitarSync, statusSync, normalizarSnap
 import { integrarPagamentosInter } from "../lib/cobrancas.ts";
 import { readFileSync } from "node:fs";
 process.env.INTER_SYNC_SYSNEY_ENABLED="true";
-const executarSync=o=>executarReal({...o,pix:async()=>({recebimentos:0,baixas:0}),notas:async()=>({vinculadas:0})});
+const executarSync=o=>executarReal({...o,pix:async()=>({recebimentos:0,baixas:0}),notas:async()=>({vinculadas:0}),recebidos:async()=>({preparados:0})});
 function storage(){
  const rows=new Map();let etag=0;
  return {rows,async getEntity(p,r){const row=rows.get(`${p}/${r}`);if(!row)throw Object.assign(Error(),{statusCode:404});return {...row};},

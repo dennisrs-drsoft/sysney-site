@@ -1,4 +1,4 @@
-import { moeda, dataBr, dataValida, pago, type Empresa, type Cobranca, type RegularizacaoDocumental } from "./cobrancas";
+import { moeda, dataBr, dataValida, pago, type Empresa, type Cobranca, type RegularizacaoDocumental, type PixRecebido } from "./cobrancas";
 
 export type FormaPagamento = "boleto" | "pix" | "deposito";
 export type DadosDeposito = { banco: string; agencia: string; conta: string; cnpj: string; razaoSocial: string };
@@ -8,12 +8,13 @@ export function contaDepositoPadrao(empresa: Empresa): DadosDeposito {
     : { banco:"077 - Inter", agencia:"0001", conta:"9439596-9", cnpj:"09.365.785/0001-70", razaoSocial:"DRSOFT SERVICOS DE INFORMATICA LTDA" };
 }
 export const rotulosPagamento: Record<FormaPagamento,string> = {boleto:"Boleto",pix:"PIX",deposito:"Depósito/Transferência"};
-export function exigeBoleto(e: Pick<EmailCobranca,"formaPagamento"|"regularizacao">) { return !e.regularizacao && (!e.formaPagamento || e.formaPagamento === "boleto"); }
+export function exigeBoleto(e: Pick<EmailCobranca,"formaPagamento"|"regularizacao"|"pixRecebido">) { return !e.pixRecebido && !e.regularizacao && (!e.formaPagamento || e.formaPagamento === "boleto"); }
 export type AnexoEmail = { tipo: "nota" | "xml" | "boleto" | "ordem-servico"; nome: string; blob: string; tamanho: number };
 export const nomesAnexos = {nota:"Nota fiscal (PDF)",xml:"XML da nota",boleto:"Boleto","ordem-servico":"Ordem de serviço"};
 export const mimeAnexo = (a:Pick<AnexoEmail,"tipo">) => a.tipo === "xml" ? "application/xml" : "application/pdf";
 export type TentativaEmail = { id: string; data: string; destino: string; cc?: string; bcc?: string; remetente?: string; assunto: string; html: string; status: "processando" | "aceito" | "incerto"; messageId?: string; documentoConciliacaoPix?: string };
 export type EmailCobranca = {
+  pixRecebido?: PixRecebido;
   regularizacao?: RegularizacaoDocumental;
   aviso?: {tipo:"lembrete"|"vencimento"|"atraso"|"reenvio";cobrancaId:string;origemId:string;recebidoCentavos:number;saldoCentavos:number;data:string};
   id: string; empresa: Empresa; cliente: string; para: string; cc: string; responderPara?: string;
@@ -29,12 +30,20 @@ export type EmailCobranca = {
   fluxo?: { cobrancaId: string; nota: string; notaEmissor?:"municipal"|"nacional"; notaChave?:string; boleto: string; documentos?: {hash: string; por: string; em: string} };
 };
 export function validarRegularizacaoEmail(e:EmailCobranca,c?:Cobranca) {
+  validarPixRecebidoEmail(e,c);
   const r=e.regularizacao;
   if(!r){if(c?.regularizacao)throw Error("Abra o rascunho de regularização vinculado ao pagamento.");return;}
   if(!/^emissao-[a-f0-9]{64}$/.test(r.loteId)||!/^\d{14}$/.test(r.documento)||!r.transacao||!dataValida(r.dataPagamento)||!dataValida(r.emissaoFiscal)||!Number.isFinite(Date.parse(r.registradoEm))||e.vencimento!==r.dataPagamento||e.competencia!==r.dataPagamento.slice(0,7)||!e.fluxo?.nota||e.fluxo.boleto||e.aviso||e.formaPagamento!=="pix")throw Error("Os dados da regularização não correspondem ao pagamento e à nota emitida.");
   if(c&&(JSON.stringify(c.regularizacao)!==JSON.stringify(r)||c.id!==e.fluxo.cobrancaId||c.nota!==e.fluxo.nota||c.notaChave!==e.fluxo.notaChave||c.centavos!==e.centavos||c.vencimento!==e.vencimento||c.competencia!==e.competencia||pago(c)!==c.centavos))throw Error("O vínculo da regularização ou a baixa do pagamento mudou. Confira antes de aprovar ou enviar.");
 }
+export function validarPixRecebidoEmail(e:EmailCobranca,c?:Cobranca) {
+  const p=e.pixRecebido;
+  if(!p){if(c?.pixRecebido)throw Error("Abra a mensagem vinculada ao PIX recebido; os dados do pagamento são protegidos.");return;}
+  if(e.regularizacao||e.aviso||e.formaPagamento!=="pix"||!p.pixId||!p.transacao||!/^\d{11}(?:\d{3})?$/.test(p.documento)||!dataValida(p.data)||p.centavos!==e.centavos||!Number.isSafeInteger(p.centavos)||p.centavos<=0||e.vencimento!==p.data||!e.fluxo||e.fluxo.boleto||!Number.isFinite(Date.parse(p.registradoEm)))throw Error("Confira o vínculo com o PIX recebido. Este fluxo não gera boleto nem solicita outro pagamento.");
+  if(c&&(JSON.stringify(c.pixRecebido)!==JSON.stringify(p)||c.id!==e.fluxo.cobrancaId||c.centavos!==p.centavos||c.vencimento!==p.data||pago(c)!==c.centavos||c.nota!==e.fluxo.nota||c.boleto))throw Error("O vínculo com o crédito bancário mudou. Atualize a cobrança antes de continuar.");
+}
 export function validarPagamento(e:EmailCobranca) {
+  if(e.pixRecebido){validarPixRecebidoEmail(e);if(e.anexos.some(a=>a.tipo==="boleto"))throw Error("PIX já recebido não recebe boleto.");return;}
   if(e.regularizacao){validarRegularizacaoEmail(e);if(e.anexos.some(a=>a.tipo==="boleto"))throw Error("Regularização de pagamento quitado não recebe boleto.");return;}
   if(e.formaPagamento!==undefined && !["boleto","pix","deposito"].includes(e.formaPagamento))throw new Error("Forma de pagamento inválida.");
   for(const v of [e.pixChave,e.pixBeneficiario])if(v!==undefined&&(typeof v!=="string"||v.length>150||/[\x00-\x1f]/.test(v)))throw new Error("Confira a chave e o beneficiário do PIX (máximo 150 caracteres).");
@@ -69,6 +78,7 @@ export function tentativaBancariaDeOutraPO(registro: {json?:string}, e: EmailCob
   } catch { return false; }
 }
 export function documentosCompletos(e:EmailCobranca) {
+  if(e.pixRecebido)return e.anexos.some(a=>a.tipo==="nota")&&(e.fluxo?.notaEmissor!=="nacional"||e.anexos.some(a=>a.tipo==="xml"));
   if(e.regularizacao)return e.anexos.some(a=>a.tipo==="nota")&&e.anexos.some(a=>a.tipo==="xml");
   if(e.formaPagamento==="deposito")return e.anexos.some(a=>a.tipo==="nota");
   const requerido=e.formaPagamento==="pix"?"ordem-servico":"boleto";
@@ -76,6 +86,7 @@ export function documentosCompletos(e:EmailCobranca) {
 }
 export function validarDocumentosEmail(e:EmailCobranca) {
   validarPagamento(e);
+  if(e.pixRecebido&&!documentosCompletos(e))throw Error("Emita ou vincule a nota deste PIX recebido e confira o PDF e o XML. Ordem de serviço não é obrigatória neste fluxo.");
   if(e.regularizacao&&!documentosCompletos(e))throw Error("Confira o PDF e o XML da nota de regularização já emitida.");
   if(!documentosCompletos(e))throw new Error(e.formaPagamento==="deposito"?"Anexe o PDF da nota fiscal. A proposta ou ordem de serviço pode ser anexada como documento de apoio.":e.formaPagamento==="pix"?"Anexe os PDFs da nota e da ordem de serviço. Cobrança por PIX não exige boleto.":"Anexe os PDFs da nota e do boleto desta cobrança.");
 }
@@ -130,7 +141,7 @@ export function htmlEmail(e: EmailCobranca, logo = "https://www.sysney.com/logo.
     atraso: "Aviso de pagamento em atraso",
     reenvio: "Reenvio de cobrança",
   };
-  const titulo = e.regularizacao ? "Regularização de serviço já pago" : e.aviso ? titulosAviso[e.aviso.tipo] : "Demonstrativo de cobrança";
+  const titulo = e.pixRecebido ? "Documentos de serviço pago por PIX" : e.regularizacao ? "Regularização de serviço já pago" : e.aviso ? titulosAviso[e.aviso.tipo] : "Demonstrativo de cobrança";
   const linhas: { rotulo: string; valor: string; destaque?: boolean }[] = [];
   if (e.detalhado) linhas.push({ rotulo: "Descrição", valor: e.descricao });
   if (e.po) linhas.push({ rotulo: "Pedido de compra (PO)", valor: e.po });
@@ -140,15 +151,16 @@ export function htmlEmail(e: EmailCobranca, logo = "https://www.sysney.com/logo.
     linhas.push({ rotulo: "Valor original", valor: moeda(e.centavos + desconto) });
     linhas.push({ rotulo: "Desconto comercial", valor: `− ${moeda(desconto)} · ${e.descontoMotivo || ""}` });
   }
-  linhas.push({ rotulo: e.regularizacao ? "Valor já pago" : desconto > 0 ? "Total com desconto" : "Valor", valor: e.centavos > 0 ? moeda(e.centavos) : "A confirmar", destaque: !e.aviso });
+  linhas.push({ rotulo: e.regularizacao || e.pixRecebido ? "Valor já pago" : desconto > 0 ? "Total com desconto" : "Valor", valor: e.centavos > 0 ? moeda(e.centavos) : "A confirmar", destaque: !e.aviso });
   if(e.regularizacao){
     linhas.push({rotulo:"Pagamento recebido por PIX",valor:dataBr(e.regularizacao.dataPagamento)});
     linhas.push({rotulo:"NFS-e",valor:e.fluxo?.nota||"A confirmar"});
     linhas.push({rotulo:"Data de emissão da NFS-e",valor:dataBr(e.regularizacao.emissaoFiscal)});
     if(e.regularizacao.referenciaHistorica)linhas.push({rotulo:"Referência histórica do serviço",valor:e.regularizacao.referenciaHistorica.split("-").reverse().join("/")});
     linhas.push({rotulo:"Saldo a pagar",valor:moeda(0),destaque:true});
-  }else linhas.push({ rotulo: "Vencimento", valor: e.vencimento ? dataBr(e.vencimento) : "A confirmar" });
-  if (e.formaPagamento === "pix" && !e.regularizacao) {
+  }else if(e.pixRecebido){linhas.push({rotulo:"PIX recebido em",valor:dataBr(e.pixRecebido.data)},{rotulo:"NFS-e",valor:e.fluxo?.nota||"A emitir"},{rotulo:"Saldo a pagar",valor:moeda(0),destaque:true});}
+  else linhas.push({ rotulo: "Vencimento", valor: e.vencimento ? dataBr(e.vencimento) : "A confirmar" });
+  if (e.formaPagamento === "pix" && !e.regularizacao && !e.pixRecebido) {
     linhas.push({ rotulo: "Forma de pagamento", valor: "PIX" });
     linhas.push({ rotulo: "Chave PIX", valor: e.pixChave || "A confirmar" });
     linhas.push({ rotulo: "Beneficiário", valor: e.pixBeneficiario || "A confirmar" });

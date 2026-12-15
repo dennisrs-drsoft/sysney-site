@@ -2,10 +2,26 @@
 import http from 'node:http';
 import net from 'node:net';
 import {appendFile,mkdir} from 'node:fs/promises';
+import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import {fixture,req as fixtureRequest} from './helpers/regularizacao-emissao-fixture.mjs';
+import {createHash} from 'node:crypto';
+import {prepararPixRecebidos,dadosRecebimentosPix,pendenciasRecebimentosPix} from '../admin-api/generated/recebimentos-pix.mjs';
+import {prepararRecorrentes,continuarRecorrencia,modeloRecorrente} from '../admin-api/generated/preparacao-recorrente.mjs';
 
 if(process.env.NODE_ENV==='production')throw Error('A prévia sintética não pode executar em produção.');
-const host='127.0.0.1',port=3250,targetPort=3249;
+const host='127.0.0.1',port=Number(process.env.REGULARIZACAO_PREVIEW_PORT||3250),targetPort=Number(process.env.REGULARIZACAO_NEXT_PORT||3249);
+async function pdfSintetico(nota='DEMONSTRACAO'){
+  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
+  for(let n=1;n<=2;n++){
+    const page=doc.addPage([595,842]);
+    page.drawRectangle({x:0,y:745,width:595,height:97,color:rgb(.04,.25,.34)});
+    page.drawText('SYSNEY - DOCUMENTO FICTICIO',{x:38,y:794,size:20,font,color:rgb(1,1,1)});
+    page.drawText(`Nota ${nota} - pagina ${n} de 2`,{x:38,y:765,size:12,font,color:rgb(1,1,1)});
+    ['PREVIA LOCAL - SEM VALOR FISCAL',n===1?'Dados do tomador e do pagamento':'Detalhamento dos servicos e observacoes','Cliente Exemplo de Tecnologia Ltda.','Documento criado apenas para testar o leitor.','Nenhuma emissao ou envio real foi realizado.'].forEach((line,i)=>page.drawText(line,{x:38,y:700-i*38,size:i===0?13:12,font,color:rgb(.08,.23,.3)}));
+  }
+  return Buffer.from(await doc.save());
+}
+const responderArquivo=async(res,tipo,nota)=>{const bytes=tipo==='xml'?Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><NFSe><documentoFicticio>true</documentoFicticio><numero>${nota||'DEMONSTRACAO'}</numero><tomador>Cliente Exemplo de Tecnologia Ltda.</tomador><observacoes>Arquivo sintetico para testar zoom, leitura e download. Sem valor fiscal.</observacoes></NFSe>`):await pdfSintetico(nota);res.writeHead(200,{'Content-Type':tipo==='xml'?'application/xml':'application/pdf','Content-Disposition':`inline; filename="nota-ficticia.${tipo}"`,'Cache-Control':'no-store','X-Sysney-QA':'synthetic-no-fiscal-transmission'});res.end(bytes);};
 function heartbeat(f){for(const key of ['servico|nacional-admin','servico|drserver']){const row=f.table('FiscalFila').rows.get(key);row.em=new Date().toISOString();}}
 const states={sysney:fixture('sysney',{assincrono:true}),drsoft:fixture('drsoft')};
 process.env.NFSE_NACIONAL_PRODUCAO_HABILITADA='true';
@@ -17,6 +33,24 @@ for(const [empresa,f] of Object.entries(states)){
   for(let n=0;n<12&&!l.itens.every(i=>i.status==='pronta');n++)l=await f.service.avancar(empresa,l.id,{modo:'validar',hash:l.hash},fixtureRequest);
   l=await f.service.aprovar(empresa,l.id,{hash:l.hash,confirmado:true},fixtureRequest);
   for(let n=0;n<12&&l.estado!=='concluido';n++)l=await f.service.avancar(empresa,l.id,{modo:'emitir',hash:l.hash},fixtureRequest);
+  for(let n=0;n<2;n++){
+    const id=(n?'d':'c').repeat(64),r=f.source(id);
+    Object.assign(r,{cliente:f.recebimentos[0].cliente,centavos:n?125000:96000,recebimento:n?'2025-04-10':'2025-03-10',competencia:n?'2025-04':'2025-03'});
+    f.recebimentos.push(r);f.row('regularizacao-'+empresa,id,r);
+  }
+}
+if(process.env.RECEBIMENTOS_PREVIEW==='true')for(const [empresa,f] of Object.entries(states)){
+  const documento='11222333000181',modelo={documento,clienteId:documento,clienteNome:'Cliente Exemplo de Serviços Digitais e Tecnologia Ltda.',email:'financeiro@example.invalid',cc:'auditoria@example.invalid',contato:'Cliente Exemplo',descricao:'Suporte contratado ao sistema de gestão',inicio:'2026-10-01',ativo:true};
+  f.row(`pix-recebimento-modelos-${empresa}`,documento,modelo,'AdminConfiguracoes');
+  for(const data of ['2026-10-13','2026-11-16','2026-12-14']){const p={id:`EQA-RECEBIDO-${empresa}-${data}`,transacao:`TQA-${data}`,documento,cliente:modelo.clienteNome,centavos:151156,data,consultadoEm:new Date().toISOString()};f.row(`inter-pix-${empresa}`,createHash('sha256').update(p.id).digest('hex'),p);}
+  await prepararPixRecebidos({table:f.table,empresa});
+  for(const [n,fim] of [[1,''],[2,'2026-12']]){
+    const id=String(n+4).repeat(64),p={id,clienteId:'cliente-recorrente',clienteNome:n===1?'Mensalidade contínua de exemplo':'Mensalidade encerrada de exemplo',documento:n===1?'22333444000192':'33444555000103',email:'cliente@example.invalid',descricao:'Mensalidade de exemplo',centavos:764907,inicio:'2026-11',fim,diaEnvio:1,mesEnvio:1,diaVencimento:8,mesVencimento:2,criadoEm:new Date().toISOString()};
+    f.row(`cobrancas-${empresa}`,id,p,'AdminConfiguracoes');
+    const cid=id+'_2026-11',eid=`${String(n).repeat(8)}-aaaa-4aaa-aaaa-${String(n).repeat(12)}`;
+    f.row(`cobrancas-${empresa}`,cid,{id:cid,planoId:id,competencia:'2026-11',clienteNome:p.clienteNome,email:p.email,descricao:p.descricao,centavos:p.centavos,envioPrevisto:'2026-12-01',vencimento:'2027-01-08',nota:'QA-101',boleto:'QA-B101',persistida:true,eventos:[]});
+    f.row(`emails-${empresa}`,eid,{id:eid,empresa,cliente:p.clienteNome,para:p.email,cc:'',contato:'Exemplo',po:'PO-QA',descricao:p.descricao,competencia:'2026-11',vencimento:'2027-01-08',centavos:p.centavos,formaPagamento:'boleto',status:'aceito',anexos:[],tentativas:[],fluxo:{cobrancaId:cid,nota:'QA-101',boleto:'QA-B101'},atualizadoEm:new Date().toISOString()});
+  }
 }
 const vals=(f,part,name='AdminDocumentos')=>[...f.table(name).rows.values()].filter(r=>r.partitionKey===part).map(r=>JSON.parse(r.json));
 const respond=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Sysney-QA':'synthetic-no-fiscal-transmission'});res.end(JSON.stringify(obj));};
@@ -29,6 +63,7 @@ const server=http.createServer(async(request,response)=>{
       if(url.pathname==='/api/admin/regularizacao-fiscal'){
         heartbeat(f);
         if(request.method==='GET'){
+          if(['pdf','xml'].includes(url.searchParams.get('arquivo')))return responderArquivo(response,url.searchParams.get('arquivo'),'LOTE');
           if(url.searchParams.has('lote'))return respond(response,200,{lote:(await f.service.lote(empresa,url.searchParams.get('lote'))).l});
           const m=await f.service.configuracao(empresa,url.searchParams.get('documento')||undefined);
           return respond(response,200,{lotes:await f.service.listar(empresa),configuracao:{...m,disponivel:true,producaoHabilitada:true,perfil:f.config.perfil||null,fiscal:f.config.fiscal||null,endereco:f.config.endereco||f.config.fiscal?.endereco}});
@@ -41,17 +76,33 @@ const server=http.createServer(async(request,response)=>{
         const registros=f.recebimentos.map(r=>JSON.parse(f.table().rows.get(`regularizacao-${empresa}|${r.id}`).json));return respond(response,200,{registros,lotes:[]});
       }
       if(request.method==='GET'&&url.pathname==='/api/admin/clientes')return respond(response,200,{clientes:[]});
+      if(url.pathname==='/api/admin/cobrancas'&&url.searchParams.has('recebimentos-pix')){const d=await dadosRecebimentosPix(f.table,empresa);return respond(response,200,{recebimentos:pendenciasRecebimentosPix(empresa,d),modelos:d.modelos});}
+      if(request.method==='POST'&&url.pathname==='/api/admin/cobrancas'){
+        let text='';for await(const chunk of request)text+=chunk;const b=JSON.parse(text);
+        if(b.acao==='preparar-pix-recebidos')return respond(response,200,await prepararPixRecebidos({table:f.table,empresa}));
+        if(b.acao==='preparar-recorrentes')return respond(response,200,await prepararRecorrentes({table:f.table,empresa}));
+        if(['continuar-recorrencia','ativar-preparacao-recorrente'].includes(b.acao)){
+          const p=JSON.parse((await f.table('AdminConfiguracoes').getEntity(`cobrancas-${empresa}`,b.planoId)).json),e=JSON.parse((await f.table().getEntity(`emails-${empresa}`,b.emailId)).json);
+          const novo=b.acao==='continuar-recorrencia'?continuarRecorrencia(p,b.inicio,e):{...p,modeloEmail:modeloRecorrente(p,e),preparacaoAutomatica:true};f.row(`cobrancas-${empresa}`,novo.id,novo,'AdminConfiguracoes');return respond(response,200,{plano:novo});
+        }
+        return respond(response,400,{erro:'Ação não prevista na demonstração.'});
+      }
       if(request.method==='GET'&&url.pathname==='/api/admin/cobrancas')return respond(response,200,{cobrancas:vals(f,'cobrancas-'+empresa),planos:vals(f,'cobrancas-'+empresa,'AdminConfiguracoes')});
       if(request.method==='GET'&&url.pathname==='/api/admin/historico-inter')return respond(response,200,{cobrancas:[],cobertura:[]});
       if(url.pathname==='/api/admin/emails'){
-        if(request.method==='GET')return respond(response,200,{emails:vals(f,'emails-'+empresa),remetente:'financeiro@example.invalid',auditoria:'auditoria@example.invalid'});
+        if(request.method==='GET'){
+          if(url.searchParams.has('anexo')){const e=vals(f,'emails-'+empresa).find(e=>e.id===url.searchParams.get('id'));if(!e)return respond(response,404,{erro:'Anexo sintetico nao encontrado.'});return responderArquivo(response,url.searchParams.get('anexo')==='xml'?'xml':'pdf',e.fluxo?.nota);}
+          return respond(response,200,{emails:vals(f,'emails-'+empresa),remetente:'financeiro@example.invalid',auditoria:'auditoria@example.invalid'});
+        }
         let text='';for await(const chunk of request)text+=chunk;const b=JSON.parse(text),e=vals(f,'emails-'+empresa).find(e=>e.id===b.id||e.id===b.email?.id);if(!e)return respond(response,404,{erro:'Fixture não encontrada.'});
         if(b.acao==='salvar'){Object.assign(e,{para:b.email.para,cc:b.email.cc,assunto:b.email.assunto,atualizadoEm:new Date().toISOString()});}
         else if(b.acao==='conferir-documentos'){e.fluxo.documentos={hash:'fixture',por:'QA sintético',em:new Date().toISOString()};e.atualizadoEm=new Date().toISOString();}
         else if(b.acao==='revisar'){e.status='revisado';e.aprovacaoEnvio={hash:'fixture',por:'QA sintético',em:new Date().toISOString(),remetente:'financeiro@example.invalid'};e.atualizadoEm=new Date().toISOString();}
+        else if(b.acao==='enviar'){if(e.status!=='revisado')return respond(response,400,{erro:'Aprove a mensagem ficticia primeiro.'});e.status='aceito';e.tentativas.push({id:crypto.randomUUID(),data:new Date().toISOString(),destino:e.para,assunto:e.assunto,html:'Fixture sem envio externo',status:'aceito',messageId:'fixture-sem-provedor'});e.atualizadoEm=new Date().toISOString();}
         else return respond(response,400,{erro:'Envio real bloqueado na prévia sintética.'});f.row('emails-'+empresa,e.id,e);return respond(response,200,{email:e,mensagem:'Fixture local atualizada. Nenhuma chamada externa.'});
       }
-      if(request.method==='GET'&&url.pathname==='/api/admin/nfse')return respond(response,200,{notas:[],apuracoes:[]});
+      if(request.method==='GET'&&url.pathname==='/api/admin/nfse')return respond(response,200,{notas:[],apuracoes:[],regime:empresa==='sysney'?'simples':'presumido',disponivel:false,producao:false,perfil:url.searchParams.get('emissor')==='nacional'?{perfil:states.sysney.config.perfil}:{fiscal:states.drsoft.config.fiscal}});
+      if(request.method==='GET'&&url.pathname==='/api/admin/documentos')return respond(response,200,{boletoDisponivel:false,motivoNfse:'Emissão real desativada nesta prévia fictícia.',motivoBoleto:'Nenhum boleto real é gerado pela demonstração.'});
       return respond(response,501,{erro:'Rota não prevista na fixture. Nenhuma chamada externa executada.'});
     }catch(e){return respond(response,e.statusCode||400,{erro:e.message});}
   }

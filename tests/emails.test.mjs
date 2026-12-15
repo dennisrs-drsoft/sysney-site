@@ -361,3 +361,19 @@ test('editor não permite forjar regularização nem remover metadados de rascun
  const draft={...novoEmail('sysney','Teste'),regularizacao:{dataPagamento:'2025-01-01'},formaPagamento:'pix'};
  const res=await POST(request({acao:'salvar',email:draft}));assert.equal(res.status,400,'sem metadados do servidor, PIX continua exigindo chave e beneficiário');
 });
+
+test('PIX recebido preserva metadados do servidor e impede nova dívida no editor',async()=>{
+ const id='22222222-2222-4222-a222-222222222222',pid='e'.repeat(64),cid=pid+'_2026-12',em=new Date().toISOString();
+ const pixRecebido={pixId:'E-pago-QA',transacao:'T-pago-QA',documento:'11111111111111',data:'2026-12-14',centavos:151156,registradoEm:em};
+ let e={...novoEmail('sysney','Cliente PIX QA'),id,para:'cliente@example.com',competencia:'2026-12',vencimento:'2026-12-14',centavos:151156,formaPagamento:'pix',pixRecebido,atualizadoEm:em,fluxo:{cobrancaId:cid,nota:'',boleto:''}};
+ const c={id:cid,planoId:pid,clienteNome:e.cliente,competencia:e.competencia,vencimento:e.vencimento,centavos:e.centavos,nota:'',boleto:'',pixRecebido,eventos:[{tipo:'pagamento',id:'pago-qa',centavos:151156,data:'2026-12-14'}]};
+ const ek=`AdminDocumentos:emails-sysney:${id}`,ck=`AdminDocumentos:cobrancas-sysney:${cid}`,pk=`AdminConfiguracoes:cobrancas-sysney:${pid}`;
+ records.set(ek,{partitionKey:'emails-sysney',rowKey:id,json:JSON.stringify(e),etag:'1'});records.set(ck,{json:JSON.stringify(c),etag:'1'});records.set(pk,{json:JSON.stringify({documento:pixRecebido.documento,avulsa:true}),etag:'1'});
+ try{
+  for(const patch of [{centavos:100},{vencimento:'2027-01-14'},{formaPagamento:'boleto'}])assert.equal((await POST(request({acao:'salvar',email:{...e,...patch}}))).status,400);
+  const saved=await POST(request({acao:'salvar',email:{...e,pixRecebido:undefined}}));assert.equal(saved.status,200);e=(await saved.json()).email;assert.deepEqual(e.pixRecebido,pixRecebido);
+  for(const acao of ['duplicar','alterar-vencimento'])assert.equal((await POST(request({acao,id,atualizadoEm:e.atualizadoEm,vencimento:'2027-01-14'}))).status,400);
+  assert.equal((await POST(request({acao:'enviar',id,atualizadoEm:e.atualizadoEm}))).status,400);assert.deepEqual(JSON.parse(records.get(ck).json),c);
+  const fake={...novoEmail('sysney','PIX forjado'),formaPagamento:'pix',pixRecebido,centavos:151156,vencimento:'2026-12-14'};assert.equal((await POST(request({acao:'salvar',email:fake}))).status,400);
+ }finally{records.delete(ek);records.delete(ck);records.delete(pk);}
+});

@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "deploy:azure:all": "powershell -NoProfile -ExecutionPolicy Bypass -File ./deploy/deploy-azure-all.ps1"
+    "deploy:azure:all": "powershell -NoProfile -ExecutionPolicy Bypass -File ./deploy/deploy-azure-all.ps1",
+    "prebuild": "node deploy/build-admin-api.mjs",
+    "predev": "node deploy/build-admin-api.mjs"
   },
   "dependencies": {
     "@azure/data-tables": "^13.3.2",
@@ -19,6 +21,7 @@
     "fast-xml-parser": "5.11.2",
     "next": "16.4.6",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "6.5.438",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "undici": "^8.12.3"

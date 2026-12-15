@@ -6,13 +6,15 @@ import { usuarioAdministrador } from "../_auth";
 import { encaminharAdmin } from "../_remote";
 import { carteira, dataValida, hojeBrasil, mesValido, pago, prevista, integrarEnvios, integrarPagamentosInter, integrarPagamentosPix, type VinculoPix, type Plano, type Cobranca, type Evento } from "@/lib/cobrancas";
 import type { EmailCobranca } from "@/lib/emails-cobranca";
+import {dadosRecebimentosPix,pendenciasRecebimentosPix,prepararPixRecebidos,type ModeloPixRecebido} from "@/lib/recebimentos-pix";
+import {continuarRecorrencia,modeloRecorrente,prepararRecorrentes} from "@/lib/preparacao-recorrente";
 import { validarPlanejamentoFiscal, validarLoteRegularizacao, simularRegularizacao, type LoteRegularizacao, type RegularizacaoFiscal } from "@/lib/regularizacao-fiscal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const credential = new DefaultAzureCredential();
 type Registro = { json: string };
-function tabela(nome: string) {
+function tabela(nome = "AdminDocumentos") {
   const conta = process.env.ADMIN_STORAGE_ACCOUNT || (process.env.NODE_ENV !== "production" ? "sysneyadm2602" : "");
   if (!conta) throw new Error("Armazenamento não configurado.");
   return new TableClient(`https://${conta}.table.core.windows.net`, nome, credential);
@@ -48,6 +50,10 @@ export async function GET(req: NextRequest) {
   const remote = await encaminharAdmin(req); if (remote) return remote;
   if (!usuarioAdministrador(req)) return resposta({ erro: "Não autorizado." }, 401);
   try {
+    if(req.nextUrl.searchParams.get("recebimentos-pix")==="1"){
+      const emp=empresa(req),dados=await dadosRecebimentosPix(tabela,emp);
+      return resposta({recebimentos:pendenciasRecebimentosPix(emp,dados),modelos:dados.modelos});
+    }
     if(req.nextUrl.searchParams.get("regularizacao")==="1") {
       const emp=empresa(req);
       const rows=await ler<RegularizacaoFiscal|LoteRegularizacao>(tabela("AdminDocumentos"),`regularizacao-${emp}`);
@@ -80,6 +86,42 @@ export async function POST(req: NextRequest) {
     const raw = await req.text();
     if (raw.length > 12000) throw new Error("Solicitação muito grande.");
     const body = JSON.parse(raw);
+    if(body.acao==="ativar-preparacao-recorrente"){
+      if(!/^[a-f0-9]{64}$/.test(body.planoId||"")||!body.confirmado)throw Error("Confira a mensalidade e o modelo antes de ativar.");
+      const configs=tabela("AdminConfiguracoes"),row=await configs.getEntity<Registro>(part,body.planoId),p:Plano=JSON.parse(row.json);
+      if(p.avulsa||p.regularizacao||p.pixRecebido||p.fim)throw Error("Confira primeiro a continuidade desta mensalidade.");
+      const fonte:EmailCobranca=JSON.parse((await tabela().getEntity<Registro>(`emails-${emp}`,texto(body.emailId,36))).json);
+      if(fonte.empresa!==emp)throw Error("Modelo de outra empresa.");
+      await configs.updateEntity({partitionKey:part,rowKey:p.id,json:JSON.stringify({...p,modeloEmail:modeloRecorrente(p,fonte),preparacaoAutomatica:true})},"Replace",{etag:row.etag});
+      return resposta({sucesso:true,emissaoExecutada:false,emailEnviado:false});
+    }
+    if(body.acao==="modelo-pix-recebido"){
+      const pixId=texto(body.pixId,150),table=tabela("AdminDocumentos"),configs=tabela("AdminConfiguracoes");
+      const pix=JSON.parse((await table.getEntity<Registro>(`inter-pix-${emp}`,createHash("sha256").update(pixId).digest("hex"))).json);
+      if(pix.id!==pixId||!/^\d{11}(?:\d{3})?$/.test(pix.documento)||!dataValida(body.inicio)||body.inicio>hojeBrasil()||!body.confirmado)throw Error("Confira o PIX e o início da preparação automática.");
+      const email=texto(body.email,254),cc=typeof body.cc==="string"?body.cc.trim():"";
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||cc.length>1000||cc.split(/[;,]/).some((s:string)=>s.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())))throw Error("Confira os destinatários do modelo.");
+      const modelo:ModeloPixRecebido={documento:pix.documento,clienteId:pix.documento,clienteNome:texto(body.clienteNome,200),email,cc,contato:typeof body.contato==="string"?body.contato.trim().slice(0,120):"",descricao:texto(body.descricao,1000),inicio:body.inicio,ativo:true};
+      await configs.upsertEntity({partitionKey:`pix-recebimento-modelos-${emp}`,rowKey:pix.documento,json:JSON.stringify(modelo)},"Replace");
+      return resposta({modelo,emissaoExecutada:false,emailEnviado:false});
+    }
+    if(body.acao==="preparar-recorrentes")return resposta(await prepararRecorrentes({table:tabela,empresa:emp}));
+    if(body.acao==="continuar-recorrencia"){
+      if(!/^[a-f0-9]{64}$/.test(body.planoId||"")||!mesValido(body.inicio)||!body.confirmado)throw Error("Confira o cadastro e o início da nova recorrência.");
+      const configs=tabela("AdminConfiguracoes"),p:Plano=JSON.parse((await configs.getEntity<Registro>(part,body.planoId)).json);
+      const fonte:EmailCobranca=JSON.parse((await tabela("AdminDocumentos").getEntity<Registro>(`emails-${emp}`,texto(body.emailId,36))).json);
+      if(fonte.empresa!==emp)throw Error("Modelo de outra empresa.");
+      const outras=await ler<Plano>(configs,part);
+      const nova=continuarRecorrencia(p,body.inicio,fonte);
+      if(outras.some(x=>x.id!==nova.id&&x.documento.replace(/\D/g,"")===nova.documento.replace(/\D/g,"")&&!x.regularizacao&&!x.pixRecebido&&(!x.fim||x.fim>=nova.inicio)))throw Error("Há outra cobrança no período. Confira antes de continuar a mensalidade.");
+      try{await configs.createEntity({partitionKey:part,rowKey:nova.id,json:JSON.stringify(nova)});}catch(e){if((e as {statusCode?:number}).statusCode!==409)throw e;}
+      return resposta({plano:nova,emissaoExecutada:false,emailEnviado:false});
+    }
+    if(body.acao==="preparar-pix-recebidos"){
+      if(body.pixIds!==undefined&&(!Array.isArray(body.pixIds)||body.pixIds.length>30||body.pixIds.some((v:unknown)=>typeof v!=="string"||v.length>150)))throw Error("Seleção de PIX inválida.");
+      const resultado=await prepararPixRecebidos({table:tabela,empresa:emp,pixIds:body.pixIds});
+      return resposta({...resultado,emissaoExecutada:false,emailEnviado:false});
+    }
     if(body.acao==="preparar-lote-regularizacao") {
       if(!Array.isArray(body.recebimentos)||!body.recebimentos.length||body.recebimentos.length>40)throw Error("Selecione de 1 a 40 recebimentos.");
       const table=tabela("AdminDocumentos"), partitionKey=`regularizacao-${emp}`;

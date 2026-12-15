@@ -3,6 +3,7 @@ import { DefaultAzureCredential } from "@azure/identity";
 import { TableClient } from "@azure/data-tables";
 import { listarCobrancasInter, consultarCobrancaInter } from "./inter.js";
 import { sincronizarPix, cruzarNotas } from "./conciliacao-inter.js";
+import { prepararRecebimentosPix } from "./recebimentos-pix.js";
 
 const rowKey = "controle";
 function part(empresa) { if(!["sysney","drsoft"].includes(empresa))throw Error("Empresa inválida."); return `inter-sync-${empresa}`; }
@@ -46,7 +47,7 @@ export function normalizarSnapshot(item, empresa="sysney") {
   return { partitionKey: `inter-historico-${empresa}`, rowKey: createHash("sha256").update(c.codigoSolicitacao).digest("hex"), json, atualizadoEm: new Date().toISOString() };
 }
 // Banco somente GET. Merge mantém PDF e eventos manuais em suas partições originais.
-export async function executarSync({ empresa="sysney", table = tabelaSync(), listar = listarCobrancasInter, consultar = consultarCobrancaInter, pix = sincronizarPix, notas = cruzarNotas } = {}) {
+export async function executarSync({ empresa="sysney", table = tabelaSync(), listar = listarCobrancasInter, consultar = consultarCobrancaInter, pix = sincronizarPix, notas = cruzarNotas, recebidos = prepararRecebimentosPix } = {}) {
   if (!syncAtiva(empresa)) return { desativada: true };
   const row = await lerSync(table,empresa), s = row ? JSON.parse(row.json) : {}, agora = Date.now();
   if (s.estado === "executando" && Date.parse(s.iniciadoEm) + lease > agora) return { ocupada: true };
@@ -80,16 +81,18 @@ export async function executarSync({ empresa="sysney", table = tabelaSync(), lis
       await table.upsertEntity(snapshot, "Merge"); atualizadas++;
     }
     // Conciliação adicional não apaga os boletos quando uma fonte fica indisponível.
-    let conciliacaoErro="", recebimentosPix=0, baixasPix=0, notasVinculadas=0;
-    try { const r=await pix(table,undefined,empresa);recebimentosPix=r.recebimentos;baixasPix=r.baixas; }
+    let conciliacaoErro="", recebimentosPix=0, baixasPix=0, notasVinculadas=0,rascunhosPix=0,pixCompleto=false;
+    try { const r=await pix(table,undefined,empresa);recebimentosPix=r.recebimentos;baixasPix=r.baixas;pixCompleto=true; }
     catch { conciliacaoErro="Consulta de boletos concluída, mas a conciliação PIX não pôde ser concluída. Confira o extrato antes de registrar o pagamento."; }
     try { notasVinculadas=(await notas(table,undefined,empresa)).vinculadas; }
     catch { conciliacaoErro+=" Vínculos fiscais não atualizados; dados anteriores preservados."; }
+    if(pixCompleto)try {rascunhosPix=(await recebidos(table,empresa)).preparados;}
+    catch {conciliacaoErro+=" Há PIX recebido cuja preparação documental não foi concluída. Consulte a fila; não emita outra nota sem conferir o vínculo.";}
     const lock = await lerSync(table,empresa), atual = JSON.parse(lock.json);
     if (atual.token !== token) throw Error("Execução substituída; consulte o estado atual.");
     const fim = new Date().toISOString();
-    await gravarControle(table, lock, { ...atual, estado: conciliacaoErro?"parcial":"concluida", finalizadoEm: fim, ultimoSucesso: fim, consultadas, atualizadas, recebimentosPix, baixasPix, notasVinculadas, erro: conciliacaoErro },empresa);
-    return { consultadas, atualizadas, recebimentosPix, baixasPix, notasVinculadas };
+    await gravarControle(table, lock, { ...atual, estado: conciliacaoErro?"parcial":"concluida", finalizadoEm: fim, ultimoSucesso: fim, consultadas, atualizadas, recebimentosPix, baixasPix, notasVinculadas, rascunhosPix, erro: conciliacaoErro },empresa);
+    return { consultadas, atualizadas, recebimentosPix, baixasPix, notasVinculadas, rascunhosPix };
   } catch {
     const lock = await lerSync(table,empresa), atual = JSON.parse(lock.json);
     if (atual.token === token) await gravarControle(table, lock, { ...atual, estado: "falha", finalizadoEm: new Date().toISOString(), consultadas, atualizadas, erro: "Não foi possível concluir a consulta bancária. Registros já consultados foram atualizados; os demais preservados. Tente novamente." },empresa);

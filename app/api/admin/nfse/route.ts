@@ -8,6 +8,7 @@ import {usuarioAdministrador} from "../_auth";
 import {encaminharAdmin} from "../_remote";
 import {hojeBrasil,prevista,type Plano,type Cobranca} from "@/lib/cobrancas";
 import type {EmailCobranca} from "@/lib/emails-cobranca";
+import {validarPixRecebidoEmail} from "@/lib/emails-cobranca";
 import {chaveTrabalhoFiscalSP,type TrabalhoSP} from "@/lib/nfse-sp";
 import {executorMunicipalDisponivel} from "@/lib/nfse-sp-executor";
 import {perfilFiscalDoXml,orientacaoEmissor} from "@/lib/perfil-fiscal-historico";
@@ -29,6 +30,7 @@ async function contexto(emp:"sysney"|"drsoft",id:unknown){
   if(competencia<plano.inicio||(plano.fim&&competencia>plano.fim))throw Error("Competência fora do plano.");
   const cr=await opcional<{json:string}>(`cobrancas-${emp}`,email.fluxo.cobrancaId);
   const cobranca:Cobranca=cr?JSON.parse(cr.json):prevista(plano,competencia);
+  validarPixRecebidoEmail(email,cobranca);
   const documento=plano.documento.replace(/\D/g,"");
   if(email.competencia!==cobranca.competencia||email.centavos!==cobranca.centavos||email.vencimento!==cobranca.vencimento)throw Error("Dados do e-mail diferentes da cobrança. Confira antes de emitir.");
   // Planos avulsos são identificados pela cobrança, sem colidir com a mensalidade.

@@ -104,6 +104,7 @@ export async function operarNacional({table,emp,ctx,body,req,regime}:{table:Tabl
    const anexo=email.anexos.find(a=>a.tipo==="nota");if(anexo&&anexo.blob!==base+".pdf")throw Error("Outra nota anexada. Concilie os documentos antes de substituir.");
    email.fluxo!.nota=fields.number;email.fluxo!.notaEmissor="nacional";email.fluxo!.notaChave=fields.authorityKey;delete email.fluxo!.documentos;delete email.aprovacaoEnvio;email.status="rascunho";email.atualizadoEm=now;
    if(pdf&&!anexo)email.anexos.push({tipo:"nota",nome:`NFSe_Nacional_${fields.number}.pdf`,blob:base+".pdf",tamanho:pdf.length});
+   if(email.pixRecebido){const anexoXml=email.anexos.find(a=>a.tipo==="xml");if(anexoXml&&anexoXml.blob!==base+".xml")throw Error("Outro XML está anexado. Confira antes de substituir o documento fiscal.");if(!anexoXml)email.anexos.push({tipo:"xml",nome:`NFSe_Nacional_${fields.number}.xml`,blob:base+".xml",tamanho:xml.length});}
    await table().updateEntity({partitionKey:particaoDocumentoFiscal(emp,ctx),rowKey:email.id,json:JSON.stringify(email)},"Replace",{etag:ctx.row.etag});
   }
   cobranca.nota=fields.number;cobranca.notaEmissor="nacional";cobranca.notaChave=fields.authorityKey;cobranca.persistida=true;

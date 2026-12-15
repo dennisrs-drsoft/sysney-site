@@ -1,4 +1,6 @@
 export type Empresa = "drsoft" | "sysney";
+/** Crédito já confirmado no extrato; pendência documental, sem nova dívida. */
+export type PixRecebido = {pixId:string;transacao:string;documento:string;data:string;centavos:number;registradoEm:string};
 /** Pagamento histórico preservado; emissão e envio mantêm suas datas reais. */
 export type RegularizacaoDocumental = {
   loteId: string; recebimentoId: string; documento: string;
@@ -6,6 +8,10 @@ export type RegularizacaoDocumental = {
   transacao: string; endToEndId: string; registradoEm: string;
 };
 export type Plano = {
+  preparacaoAutomatica?:boolean;
+  periodoInicioDia?:number;periodoFimDia?:number;
+  modeloEmail?:{cc:string;contato:string;po:string;formaPagamento:"boleto"|"pix"|"deposito";pixChave?:string;pixBeneficiario?:string;dadosDeposito?:import("./emails-cobranca").DadosDeposito};
+  pixRecebido?: {pixId:string};
   regularizacao?: Pick<RegularizacaoDocumental,"recebimentoId"|"loteId">;
   avulsa?: boolean;
   id: string; clienteId: string; clienteNome: string; documento: string;
@@ -38,6 +44,7 @@ export function candidatosBoletos(cobrancas:Cobranca[],planos:Plano[],banco:Iden
   });
 }
 export type Cobranca = {
+  pixRecebido?: PixRecebido;
   regularizacao?: RegularizacaoDocumental;
   id: string; planoId: string; competencia: string; clienteNome: string;
   email: string; descricao: string; centavos: number; envioPrevisto: string;
@@ -74,7 +81,7 @@ export function integrarPagamentosInter(cobrancas:Cobranca[], planos:Plano[], ba
     if(d.situacao!=="RECEBIDO"||!dataValida(data)||!d.codigoSolicitacao||d.pagador?.cpfCnpj?.replace(/\D/g,"")!==documento||d.dataVencimento?.slice(0,10)!==c.vencimento||Math.round(Number(d.valorNominal)*100)!==c.centavos)return c;
     const valor=d.valorTotalRecebido===undefined||d.valorTotalRecebido===null?c.centavos:Math.round(Number(d.valorTotalRecebido)*100);
     if(!Number.isSafeInteger(valor)||valor<=0||!Number.isFinite(Date.parse(b.consultadoEm)))return c;
-    return {...c,eventos:[...c.eventos,{id:`inter-${d.codigoSolicitacao}`,tipo:"pagamento" as const,data,registradoEm:b.consultadoEm,responsavel:"Sistema — Banco Inter",detalhe:"Pagamento confirmado pelo Inter. Data da situação bancária; não é envio de e-mail nem nova cobrança.",centavos:Math.min(valor,c.centavos),fonte:"banco" as const}]};
+    return {...c,eventos:[...c.eventos,{id:`inter-${d.codigoSolicitacao}`,tipo:"pagamento" as const,data,registradoEm:b.consultadoEm,responsavel:"Sistema — Banco Inter",detalhe:"Pagamento confirmado pelo Inter. Data da situação bancária; não é envio de e-mail nem nova cobrança.",centavos:Math.min(valor,c.centavos),recebidoCentavos:valor,fonte:"banco" as const}]};
   });
 }
 export function mesValido(v: unknown): v is string {
@@ -90,8 +97,11 @@ export function dataMensal(mes: string, deslocamento: number, dia: number) {
   return new Date(Date.UTC(ano, numero - 1 + deslocamento, Math.min(dia, ultimoDia))).toISOString().slice(0, 10);
 }
 export function prevista(plano: Plano, competencia: string): Cobranca {
+  const descricao=plano.descricao.replaceAll("{{competencia}}",competencia.split("-").reverse().join("/"))
+    .replaceAll("{{inicioPeriodo}}",dataBr(dataMensal(competencia,0,plano.periodoInicioDia||1)))
+    .replaceAll("{{fimPeriodo}}",dataBr(dataMensal(competencia,(plano.periodoFimDia||1)<(plano.periodoInicioDia||1)?1:0,plano.periodoFimDia||1)));
   return { id: `${plano.id}_${competencia}`, planoId: plano.id, competencia,
-    clienteNome: plano.clienteNome, email: plano.email, descricao: plano.descricao,
+    clienteNome: plano.clienteNome, email: plano.email, descricao,
     centavos: plano.centavos, envioPrevisto: dataMensal(competencia, plano.mesEnvio, plano.diaEnvio),
     vencimento: dataMensal(competencia, plano.mesVencimento, plano.diaVencimento),
     nota: "", boleto: "", demonstrativo: false, eventos: [], persistida: false };

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import {DialogosAdmin} from "./dialogos-admin";
+import {ProvedorLeitorDocumentos} from "../design-system/leitor-documentos";
 import styles from "./admin-theme.module.css";
 
 export const metadata: Metadata = {
@@ -15,5 +16,5 @@ export const metadata: Metadata = {
 export default function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return <div className={styles.scope}><DialogosAdmin>{children}</DialogosAdmin></div>;
+  return <div className={styles.scope}><DialogosAdmin><ProvedorLeitorDocumentos>{children}</ProvedorLeitorDocumentos></DialogosAdmin></div>;
 }

@@ -70,7 +70,7 @@ async function hashDocumentos(e: EmailCobranca) {
   validarDocumentosEmail(e);
   if (!e.fluxo?.nota || (exigeBoleto(e) && !e.fluxo.boleto)) throw new Error("Registre o número da nota e, para pagamento por boleto, o nosso número antes de conferir os documentos.");
   const anexos = await Promise.all(e.anexos.map(async a=>({tipo:a.tipo,hash:createHash("sha256").update(await container().getBlockBlobClient(a.blob).downloadToBuffer()).digest("hex")})));
-  return createHash("sha256").update(JSON.stringify({empresa:e.empresa,cliente:e.cliente,competencia:e.competencia,vencimento:e.vencimento,centavos:e.centavos,po:e.po || "",cobrancaId:e.fluxo.cobrancaId,nota:e.fluxo.nota,boleto:e.fluxo.boleto,anexos,...(e.regularizacao?{regularizacao:e.regularizacao,notaChave:e.fluxo.notaChave}:{}),...(e.formaPagamento==="pix"?{formaPagamento:"pix",pixChave:e.pixChave,pixBeneficiario:e.pixBeneficiario}:e.formaPagamento==="deposito"?{formaPagamento:"deposito",dadosDeposito:e.dadosDeposito}:{})})).digest("hex");
+  return createHash("sha256").update(JSON.stringify({empresa:e.empresa,cliente:e.cliente,competencia:e.competencia,vencimento:e.vencimento,centavos:e.centavos,po:e.po || "",cobrancaId:e.fluxo.cobrancaId,nota:e.fluxo.nota,boleto:e.fluxo.boleto,anexos,...(e.regularizacao?{regularizacao:e.regularizacao,notaChave:e.fluxo.notaChave}:{}),...(e.pixRecebido?{pixRecebido:e.pixRecebido}:{}),...(e.formaPagamento==="pix"?{formaPagamento:"pix",pixChave:e.pixChave,pixBeneficiario:e.pixBeneficiario}:e.formaPagamento==="deposito"?{formaPagamento:"deposito",dadosDeposito:e.dadosDeposito}:{})})).digest("hex");
 }
 async function conferirFluxo(e: EmailCobranca) {
   if(e.aviso) {
@@ -225,6 +225,8 @@ export async function POST(req: NextRequest) {
       e.fluxo = anterior?.email.fluxo;
       e.aviso = anterior?.email.aviso;
       e.regularizacao = anterior?.email.regularizacao; // Metadados protegidos nunca vêm do editor.
+      e.pixRecebido = anterior?.email.pixRecebido;
+      if(e.pixRecebido&&anterior&&(["formaPagamento","pixChave","pixBeneficiario","descontoCentavos","descontoMotivo"].some(k=>e[k as keyof EmailCobranca]!==anterior.email[k as keyof EmailCobranca])))throw Error("O PIX já foi recebido. Preserve o valor e os dados do pagamento confirmado.");
       if(e.regularizacao&&anterior&&(["formaPagamento","pixChave","pixBeneficiario","descontoCentavos","descontoMotivo"].some(k=>e[k as keyof EmailCobranca]!==anterior.email[k as keyof EmailCobranca])||JSON.stringify(e.dadosDeposito)!==JSON.stringify(anterior.email.dadosDeposito)))throw Error("Pagamento histórico quitado: os dados financeiros da regularização são preservados.");
       if(e.aviso && anterior && ["cliente","competencia","centavos","vencimento","formaPagamento","pixChave","pixBeneficiario"].some(k=>e[k as keyof EmailCobranca]!==anterior.email[k as keyof EmailCobranca]))throw new Error("Os dados financeiros do aviso são vinculados à cobrança original. Prepare um aviso atualizado para refletir mudanças.");
       if(e.aviso && anterior && JSON.stringify(e.dadosDeposito)!==JSON.stringify(anterior.email.dadosDeposito))throw new Error("A conta do aviso está vinculada à cobrança original.");
@@ -260,6 +262,7 @@ export async function POST(req: NextRequest) {
     }
     const { email, etag } = await ler(empresa, body.id);
     if (body.atualizadoEm !== email.atualizadoEm) throw new Error("Revise a versão atual da mensagem antes de continuar.");
+    if(email.pixRecebido&&["alterar-vencimento","duplicar"].includes(body.acao))throw Error("Este registro preserva um PIX já recebido. Não altere a data do pagamento nem duplique a cobrança.");
     if(email.regularizacao&&["alterar-vencimento","registrar-documento-manual","remover-anexo","duplicar"].includes(body.acao))throw Error("Este registro preserva pagamento e nota já confirmados. Confira os documentos existentes sem alterar o histórico financeiro.");
     if (body.acao === "alterar-vencimento") {
       if (!email.fluxo || !["rascunho","revisado"].includes(email.status) || email.tentativas.length) throw new Error("A cobrança já está em processamento ou possui tentativa de envio. Consulte o resultado antes de alterar.");
@@ -372,7 +375,7 @@ export async function POST(req: NextRequest) {
     const bcc = config.auditoria && !visiveis.has(config.auditoria.toLowerCase()) ? config.auditoria : "";
     const assunto = resolverTextoEmail(email.assunto,email);
     const tentativa: TentativaEmail = { id: randomUUID(), data: new Date().toISOString(), destino: email.para, cc:email.cc, bcc, remetente:config.from, assunto, html: htmlEmail(email), status: "processando" };
-    if (cobrancaEnvio?.nota && !cobrancaEnvio.boleto && !email.aviso && !email.regularizacao && email.formaPagamento === "pix") {
+    if (cobrancaEnvio?.nota && !cobrancaEnvio.boleto && !email.aviso && !email.regularizacao && !email.pixRecebido && email.formaPagamento === "pix") {
       const configs = new TableClient(`https://${conta()}.table.core.windows.net`, "AdminConfiguracoes", cred);
       const plano = JSON.parse((await configs.getEntity<{json:string}>(`cobrancas-${empresa}`, cobrancaEnvio.planoId)).json) as Plano;
       const documento = plano.documento.replace(/\D/g, "");

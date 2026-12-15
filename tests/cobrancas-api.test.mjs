@@ -12,6 +12,9 @@ function compile(path) {
 }
 function uri(source) { const value = `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`; modules.push(value); return value; }
 const model = uri(compile("../lib/cobrancas.ts"));
+const emailModel=uri(compile("../lib/emails-cobranca.ts").replaceAll('"./cobrancas"',JSON.stringify(model)));
+const recebimentos=uri(compile("../lib/recebimentos-pix.ts").replaceAll('"./cobrancas"',JSON.stringify(model)).replaceAll('"./emails-cobranca"',JSON.stringify(emailModel)));
+const recorrentes=uri(compile("../lib/preparacao-recorrente.ts").replaceAll('"./cobrancas"',JSON.stringify(model)).replaceAll('"./emails-cobranca"',JSON.stringify(emailModel)));
 const storage = uri(`
 export const records = new Map();
 export class TableClient {
@@ -31,6 +34,8 @@ for (const [specifier, target] of Object.entries({
   "../_auth": uri("export const usuarioAdministrador = r => r.headers.get('x-test-admin') === 'yes';"),
   "../_remote": uri("export const encaminharAdmin=async()=>null;"),
   "@/lib/cobrancas": model,
+  "@/lib/recebimentos-pix":recebimentos,
+  "@/lib/preparacao-recorrente":recorrentes,
   "@/lib/regularizacao-fiscal": uri(compile("../lib/regularizacao-fiscal.ts")),
 })) route = route.replaceAll(`"${specifier}"`, JSON.stringify(target));
 const { GET, POST } = await import(uri(route));
@@ -52,7 +57,8 @@ test("API: autenticação, isolamento, recorrência, eventos e idempotência", a
   assert.equal((await POST(request(plan,"sysney",{origin:"https://outro.example"}))).status,403);
   assert.equal((await POST(request({...plan,centavos:-1}))).status,400);
   assert.equal((await POST(request(plan))).status,201);
-  assert.equal((await POST(request(plan))).status,409);
+  // A sobreposição é rejeitada pela validação antes de tentar criar outra entidade.
+  assert.equal((await POST(request(plan))).status,400);
   const carteira = await (await GET(request())).json();
   assert.equal(carteira.cobrancas.length,1);
   assert.equal((await (await GET(request(null,"drsoft"))).json()).cobrancas.length,0);
