@@ -52,6 +52,23 @@ function request(body, emp="sysney", options={}) {
   r.nextUrl=url; return r;
 }
 const plan = {acao:"plano", clienteId:client, email:"teste@example.com", descricao:"Teste",centavos:10000,inicio:mes,fim:"",diaEnvio:1,mesEnvio:0,diaVencimento:28,mesVencimento:0};
+
+test('API apresenta transferência vinculada como pagamento, sem alterar a cobrança ou criar e-mail',async()=>{
+ const {prevista,pago}=await import(model),pid='8'.repeat(64),part='cobrancas-sysney';
+ const p={id:pid,clienteId:'qa-transferencia',clienteNome:'Cliente de teste',documento:'12345678000190',email:'qa@example.invalid',descricao:'Teste de transferência',centavos:10000,inicio:mes,fim:mes,diaEnvio:1,mesEnvio:0,diaVencimento:28,mesVencimento:0};
+ const c={...prevista(p,mes),persistida:true,nota:'111',notaChave:'qa-chave'};
+ const e={id:'email-transferencia-qa',empresa:'sysney',formaPagamento:'deposito',centavos:c.centavos,competencia:mes,vencimento:c.vencimento,fluxo:{cobrancaId:c.id,nota:c.nota,notaChave:c.notaChave},tentativas:[]};
+ const v={tipo:'vinculo-transferencia',empresa:'sysney',cobrancaId:c.id,transacaoId:'transferencia-qa',documento:p.documento,centavos:c.centavos,vencimento:c.vencimento,data:hoje,em:new Date().toISOString(),responsavel:'Banco sintético',modo:'automatico',nota:c.nota,notaChave:c.notaChave,inicio:mes+'-01',fim:mes+'-28',credito:{id:'transferencia-qa',tipo:'TRANSFERENCIA',documento:p.documento,centavos:c.centavos,data:hoje}};
+ // O fim de fevereiro ou um teste no dia 29–31 também deve manter a janela válida.
+ v.fim=new Date(Date.parse(hoje)+86400000).toISOString().slice(0,10);
+ const colocar=(tab,part,k,obj)=>records.set(`${tab}:${part}:${k}`,{partitionKey:part,rowKey:k,json:JSON.stringify(obj),etag:'1'});
+ colocar('AdminConfiguracoes',part,p.id,p);colocar('AdminDocumentos',part,c.id,c);colocar('AdminDocumentos','emails-sysney',e.id,e);colocar('AdminDocumentos','pix-conciliacao-sysney','c-transferencia-qa',v);
+ const antes=JSON.stringify([...records]);
+ const res=await GET(request());assert.equal(res.status,200);const resposta=await res.json(),atual=resposta.cobrancas.find(x=>x.id===c.id);
+ assert.equal(pago(atual),c.centavos);assert.equal(atual.eventos.filter(x=>x.tipo==='pagamento').length,1);assert.equal(atual.eventos[0].referencia,v.transacaoId);
+ assert.equal(JSON.stringify([...records]),antes);
+ for(const key of [...records.keys()])if(key.endsWith(':'+p.id)||key.endsWith(':'+c.id)||key.endsWith(':'+e.id)||key.endsWith(':c-transferencia-qa'))records.delete(key);
+});
 test("API: autenticação, isolamento, recorrência, eventos e idempotência", async () => {
   assert.equal((await GET(request(null,"sysney",{"x-test-admin":"no"}))).status,401);
   assert.equal((await POST(request(plan,"sysney",{origin:"https://outro.example"}))).status,403);

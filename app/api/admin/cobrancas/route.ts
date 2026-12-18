@@ -4,7 +4,7 @@ import { TableClient, type TableEntityResult, type TransactionAction } from "@az
 import { createHash } from "node:crypto";
 import { usuarioAdministrador } from "../_auth";
 import { encaminharAdmin } from "../_remote";
-import { carteira, dataValida, hojeBrasil, mesValido, pago, prevista, integrarEnvios, integrarPagamentosInter, integrarPagamentosPix, type VinculoPix, type Plano, type Cobranca, type Evento } from "@/lib/cobrancas";
+import { carteira, dataValida, hojeBrasil, mesValido, pago, prevista, integrarEnvios, integrarPagamentosInter, integrarPagamentosPix, integrarPagamentosTransferencias, type VinculoTransferencia, type VinculoPix, type Plano, type Cobranca, type Evento } from "@/lib/cobrancas";
 import type { EmailCobranca } from "@/lib/emails-cobranca";
 import {dadosRecebimentosPix,pendenciasRecebimentosPix,prepararPixRecebidos,type ModeloPixRecebido} from "@/lib/recebimentos-pix";
 import {continuarRecorrencia,modeloRecorrente,prepararRecorrentes} from "@/lib/preparacao-recorrente";
@@ -72,8 +72,10 @@ export async function GET(req: NextRequest) {
     const projetadas=integrarEnvios(carteira(planos, salvas, ate), emails, empresa(req));
     const banco:Parameters<typeof integrarPagamentosInter>[2]=[];
     for await(const row of tabela("AdminDocumentos").listEntities<Registro&{atualizadoEm:string}>({queryOptions:{filter:`PartitionKey eq 'inter-historico-${empresa(req)}'`}}))banco.push({...JSON.parse(row.json),consultadoEm:row.atualizadoEm});
-    const vs=(await ler<VinculoPix>(tabela("AdminDocumentos"),`pix-conciliacao-${empresa(req)}`)).filter(v=>v.tipo==="vinculo");
-    return resposta({ planos, cobrancas: integrarPagamentosPix(integrarPagamentosInter(projetadas,planos,banco,emails),planos,vs,emails), hoje: hojeBrasil() });
+    const controles=await ler<VinculoPix|VinculoTransferencia>(tabela("AdminDocumentos"),`pix-conciliacao-${empresa(req)}`);
+    const vs=controles.filter((v):v is VinculoPix=>v.tipo==="vinculo"),transferencias=controles.filter((v):v is VinculoTransferencia=>v.tipo==="vinculo-transferencia");
+    const integradas=integrarPagamentosPix(integrarPagamentosInter(projetadas,planos,banco,emails),planos,vs,emails);
+    return resposta({ planos, cobrancas: integrarPagamentosTransferencias(integradas,planos,transferencias,emails,empresa(req)), hoje: hojeBrasil() });
   } catch (e) { return falha(e); }
 }
 export async function POST(req: NextRequest) {

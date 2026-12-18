@@ -56,6 +56,19 @@ export function hojeBrasil() {
 }
 
 export type VinculoPix = { tipo: "vinculo"; cobrancaId: string; pixId: string; documento: string; centavos: number; vencimento: string; data: string; em: string; responsavel: string; modo: string };
+export type VinculoTransferencia = {tipo:"vinculo-transferencia";empresa:Empresa;cobrancaId:string;transacaoId:string;documento:string;centavos:number;vencimento:string;data:string;em:string;responsavel:string;modo:string;nota:string;notaChave:string;inicio:string;fim:string;credito:{id:string;tipo:string;documento:string;centavos:number;data:string}};
+export function integrarPagamentosTransferencias(cobrancas:Cobranca[],planos:Plano[],vinculos:VinculoTransferencia[],emails:{empresa:Empresa;formaPagamento?:string;centavos:number;vencimento:string;fluxo?:{cobrancaId:string;nota:string;notaChave?:string}}[],empresa:Empresa){
+  return cobrancas.map(c=>{
+    if(c.boleto||c.regularizacao||c.pixRecebido||c.eventos.some(e=>["pagamento","estorno"].includes(e.tipo)))return c;
+    const vs=vinculos.filter(v=>v.tipo==="vinculo-transferencia"&&v.empresa===empresa&&v.cobrancaId===c.id);
+    if(vs.length!==1)return c;
+    const v=vs[0],p=planos.find(p=>p.id===c.planoId),credito=v.credito;
+    if(!credito||vinculos.filter(x=>x.transacaoId===v.transacaoId).length!==1||p?.documento.replace(/\D/g,"")!==v.documento||v.centavos!==c.centavos||v.vencimento!==c.vencimento||v.nota!==c.nota||!c.nota||!dataValida(v.data)||!dataValida(v.inicio)||!dataValida(v.fim)||v.data<v.inicio||v.data>v.fim||!Number.isFinite(Date.parse(v.em))||credito.tipo!=="TRANSFERENCIA"||credito.id!==v.transacaoId||credito.documento!==v.documento||credito.centavos!==v.centavos||credito.data!==v.data)return c;
+    const e=emails.filter(e=>e.empresa===empresa&&e.formaPagamento==="deposito"&&e.fluxo?.cobrancaId===c.id&&e.fluxo.nota===c.nota&&e.centavos===c.centavos&&e.vencimento===c.vencimento);
+    if(e.length!==1||(c.notaChave||e[0].fluxo?.notaChave||"")!==v.notaChave)return c;
+    return {...c,eventos:[...c.eventos,{id:`transferencia-${v.transacaoId}`,tipo:"pagamento" as const,data:v.data,registradoEm:v.em,responsavel:v.responsavel,centavos:v.centavos,recebidoCentavos:v.centavos,fonte:"banco" as const,referencia:v.transacaoId,detalhe:"Depósito/Transferência conciliado com crédito efetivado no extrato Inter. Documento, valor integral, nota e vínculo único conferidos."}]};
+  });
+}
 // Vínculo bancário reservado uma única vez. Não soma com pagamentos manuais nem ignora estornos.
 export function integrarPagamentosPix(cobrancas: Cobranca[], planos: Plano[], vinculos: VinculoPix[], emails: {formaPagamento?:string;centavos:number;vencimento:string;fluxo?:{cobrancaId:string}}[]) {
   return cobrancas.map(c=>{

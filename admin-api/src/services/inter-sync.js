@@ -81,9 +81,9 @@ export async function executarSync({ empresa="sysney", table = tabelaSync(), lis
       await table.upsertEntity(snapshot, "Merge"); atualizadas++;
     }
     // Conciliação adicional não apaga os boletos quando uma fonte fica indisponível.
-    let conciliacaoErro="", recebimentosPix=0, baixasPix=0, notasVinculadas=0,rascunhosPix=0,pixCompleto=false;
-    try { const r=await pix(table,undefined,empresa);recebimentosPix=r.recebimentos;baixasPix=r.baixas;pixCompleto=true; }
-    catch { conciliacaoErro="Consulta de boletos concluída, mas a conciliação PIX não pôde ser concluída. Confira o extrato antes de registrar o pagamento."; }
+    let conciliacaoErro="", recebimentosPix=0, baixasPix=0, recebimentosTransferencia=0,baixasTransferencia=0,notasVinculadas=0,rascunhosPix=0,pixCompleto=false;
+    try { const r=await pix(table,undefined,empresa);recebimentosPix=r.recebimentos;baixasPix=r.baixas;recebimentosTransferencia=r.recebimentosTransferencia||0;baixasTransferencia=r.baixasTransferencia||0;pixCompleto=true; }
+    catch { conciliacaoErro="Consulta de boletos concluída, mas a conciliação de PIX e transferências não pôde ser concluída. Confira o extrato antes de registrar o pagamento."; }
     try { notasVinculadas=(await notas(table,undefined,empresa)).vinculadas; }
     catch { conciliacaoErro+=" Vínculos fiscais não atualizados; dados anteriores preservados."; }
     if(pixCompleto)try {rascunhosPix=(await recebidos(table,empresa)).preparados;}
@@ -91,8 +91,8 @@ export async function executarSync({ empresa="sysney", table = tabelaSync(), lis
     const lock = await lerSync(table,empresa), atual = JSON.parse(lock.json);
     if (atual.token !== token) throw Error("Execução substituída; consulte o estado atual.");
     const fim = new Date().toISOString();
-    await gravarControle(table, lock, { ...atual, estado: conciliacaoErro?"parcial":"concluida", finalizadoEm: fim, ultimoSucesso: fim, consultadas, atualizadas, recebimentosPix, baixasPix, notasVinculadas, rascunhosPix, erro: conciliacaoErro },empresa);
-    return { consultadas, atualizadas, recebimentosPix, baixasPix, notasVinculadas, rascunhosPix };
+    await gravarControle(table, lock, { ...atual, estado: conciliacaoErro?"parcial":"concluida", finalizadoEm: fim, ultimoSucesso: fim, consultadas, atualizadas, recebimentosPix, baixasPix,recebimentosTransferencia,baixasTransferencia,notasVinculadas, rascunhosPix, erro: conciliacaoErro },empresa);
+    return { consultadas, atualizadas, recebimentosPix, baixasPix,recebimentosTransferencia,baixasTransferencia,notasVinculadas, rascunhosPix };
   } catch {
     const lock = await lerSync(table,empresa), atual = JSON.parse(lock.json);
     if (atual.token === token) await gravarControle(table, lock, { ...atual, estado: "falha", finalizadoEm: new Date().toISOString(), consultadas, atualizadas, erro: "Não foi possível concluir a consulta bancária. Registros já consultados foram atualizados; os demais preservados. Tente novamente." },empresa);

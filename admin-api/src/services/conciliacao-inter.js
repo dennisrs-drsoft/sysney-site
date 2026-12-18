@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { consultarPaginaExtratoInter } from "./inter.js";
 import { normalizarPix, paresPix, paresNotas, compativelPix, regraPixDoEnvio } from "./conciliacao-regras.mjs";
+import {normalizarTransferencia,conciliarTransferencias} from "./transferencias-inter.mjs";
 
 export const partPix = "pix-conciliacao-sysney";
 export function partPixEmpresa(empresa="sysney") {if(!["sysney","drsoft"].includes(empresa))throw Error("Empresa inválida.");return `pix-conciliacao-${empresa}`;}
@@ -38,7 +39,7 @@ export async function cruzarNotas(table, responsavel = "Sistema — conciliaçã
   }
   return { vinculadas, confirmadas:pares.length, semVinculo:rows.length-pares.length };
 }
-export async function sincronizarPix(table, consultar = consultarPaginaExtratoInter, empresa="sysney") {
+export async function sincronizarPix(table, consultar = consultarPaginaExtratoInter, empresa="sysney",opcoesTransferencias={}) {
   const partPix=partPixEmpresa(empresa);
   const fim = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const inicio = new Date(Date.parse(fim)-89*86400000).toISOString().slice(0,10), em = new Date().toISOString();
@@ -51,6 +52,8 @@ export async function sincronizarPix(table, consultar = consultarPaginaExtratoIn
     if (pagina === 4) throw Error("Extrato excedeu o limite de páginas; não executar baixas parciais.");
   }
   const pix = todas.map(t=>normalizarPix(t,em)).filter(Boolean);
+  const transferencias=todas.map(t=>normalizarTransferencia(t,em)).filter(Boolean);
+  if(transferencias.some(t=>t.data<inicio||t.data>fim)||new Set(transferencias.map(t=>t.id)).size!==transferencias.length)throw Error("Extrato de transferências inconsistente; nenhuma baixa executada.");
   if(pix.some(p=>p.data<inicio||p.data>fim))throw Error("Extrato fora do período solicitado; conciliação não executada.");
   const ids = new Set();
   for(const p of pix){if(ids.has(p.id))throw Error("PIX duplicado no extrato; requer conferência.");ids.add(p.id);}
@@ -71,5 +74,6 @@ export async function sincronizarPix(table, consultar = consultarPaginaExtratoIn
     catch(e){if(![409,412].includes(e.statusCode))throw e;}
   }
   await table.upsertEntity({partitionKey:partPix,rowKey:"consulta",json:JSON.stringify({tipo:"consulta",inicio,fim,em,recebimentos:pix.length,baixas})},"Merge");
-  return { recebimentos:pix.length, baixas };
+  const transferenciasResultado=await conciliarTransferencias(table,todas,empresa,{...opcoesTransferencias,em});
+  return { recebimentos:pix.length, baixas,recebimentosTransferencia:transferenciasResultado.recebimentos,baixasTransferencia:transferenciasResultado.baixas };
 }
