@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><base href="/portfolio-demos/north/"><meta name="robots" content="noindex,follow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'self'; object-src 'none'"><link rel="stylesheet" href="demo.css"><script type="module" src="notice.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NØRTH® — Urban Layers | Portfólio SYSNEY</title>
+<meta name="theme-color" content="#101010"><meta name="description" content="Explore a coleção Urban Layers da NØRTH. Moda urbana feminina, masculina e acessórios. Loja demonstrativa.">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ui.css"><link rel="preload" as="font" type="font/woff2" href="inter.woff2" crossorigin>
+<script type="module" src="app.js"></script><link rel="canonical" href="https://www.sysney.com/portfolio/north"><meta property="og:type" content="website"><meta property="og:title" content="NØRTH® — Urban Layers | Portfólio SYSNEY"><meta property="og:description" content="Explore a coleção Urban Layers da NØRTH. Moda urbana feminina, masculina e acessórios. Loja demonstrativa."><meta property="og:url" content="https://www.sysney.com/portfolio/north"><meta property="og:image" content="https://www.sysney.com/portfolio-previews/north.webp"></head>
+<body>
+<div class="shipping">Frete grátis em compras a partir de R$ 499</div>
+<header>
+<button id="menu" aria-label="Menu" aria-expanded="false" data-icon="menu"></button>
+<a href="/portfolio/north#inicio" class="brand">NØRTH<sup>®</sup></a>
+<nav><button>Novidades</button><button>Feminino</button><button>Masculino</button><button>Acessórios</button></nav>
+<div class="icons">
+<button data-icon="search" aria-label="Pesquisar" id="search"></button>
+<button data-icon="user" aria-label="Meus pedidos" id="profile"></button>
+<button data-icon="heart" aria-label="Favoritos" id="favorites"></button>
+<button aria-label="Sacola" id="bag"><i data-icon="bag"></i><b>0</b></button>
+</div></header>
+<main>
+<section id="inicio">
+<div class="scene"><picture><source media="(max-width:640px)" srcset="mobile.webp"><img src="hero.webp" alt="Jaquetas Aero e Shell da coleção Urban Layers" fetchpriority="high"></picture>
+<button class="spot" aria-label="Ver jaqueta feminina" hidden></button>
+<button class="spot" aria-label="Ver jaqueta masculina" hidden></button></div>
+<div class="cover">
+<h1>Urban<br>Layers</h1>
+<p>Novas formas, volumes e texturas<br>para o ritmo da cidade.</p>
+<a href="/portfolio/north#colecao" class="black" id="explore">Explorar coleção <i data-icon="arrow"></i></a>
+</div>
+<button class="look" id="look"><i data-icon="bag"></i>Comprar o look</button>
+</section>
+<section id="colecao">
+<div class="between"><h2 id="heading">Novidades</h2><div class="controls"><button id="filter"><i data-icon="filter"></i>Filtros</button><select id="sort" aria-label="Ordenar por"><option value="">Ordenar por</option><option value="up">Menor preço</option><option value="down">Maior preço</option><option value="new">Mais recentes</option></select></div></div>
+<div class="between" id="applied" hidden><span></span><button id="clear">Limpar filtros ×</button></div>
+<div id="grid" aria-live="polite">Carregando coleção…</div></section>
+</main>
+<footer><a href="/portfolio/north#inicio" class="brand">NØRTH<sup>®</sup></a><div><button id="orders">Meus pedidos</button><button id="support">Entrega e pagamento</button></div><small>Loja de demonstração · Imagens e produtos fictícios · Sem cobranças reais</small></footer>
+<dialog id="drawer" aria-labelledby="title"><div class="between head"><h2 id="title"></h2><button aria-label="Fechar" id="close" data-icon="close"></button></div><div id="content"></div><p role="alert" id="error"></p></dialog>
+</body></html>

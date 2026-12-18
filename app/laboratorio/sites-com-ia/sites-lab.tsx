@@ -4,6 +4,7 @@ import Image from "next/image";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { portfolioDemos } from "../../../lib/portfolio-demos";
 import "./sites-lab.css";
 
 const projects = [
@@ -25,6 +26,30 @@ function Arrow({ down = false }: { down?: boolean }) {
 
 function BrowserBar({ title }: { title: string }) {
   return <div className="sl-window-top"><span className="sl-window-lights" aria-hidden="true"><i /><i /><i /></span><span>{title}</span><Arrow /></div>;
+}
+
+function PortfolioDemos() {
+  return <section id="portfolio" className="sl-demo-portfolio">
+    <div className="sl-wrap">
+      <div className="sl-section-heading">
+        <h2>Explore outras<br /><em>possibilidades.</em></h2>
+        <p>Oito experiências criadas pela SYSNEY para diferentes segmentos. Abra os sites e experimente como cada negócio pode se apresentar e atender seus visitantes. São marcas e operações fictícias de demonstração.</p>
+      </div>
+      <div className="sl-demo-grid">
+        {portfolioDemos.map(demo => <a className="sl-demo-card" key={demo.slug} href={`/portfolio/${demo.slug}`} aria-label={`Abrir demonstração de ${demo.name} — ${demo.category}`}>
+          <div className="sl-demo-window">
+            <BrowserBar title={demo.name} />
+            <Image src={`/portfolio-previews/${demo.slug}.webp`} width={960} height={600} alt={`Página inicial da demonstração ${demo.name}`} sizes="(max-width: 599px) 88vw, (max-width: 1099px) 44vw, 23vw" loading="eager" fetchPriority="low" />
+          </div>
+          <div className="sl-demo-caption">
+            <div><h3>{demo.name}</h3><p>{demo.category}</p></div>
+            <Arrow />
+          </div>
+          <p className="sl-demo-detail">{demo.description}</p>
+        </a>)}
+      </div>
+    </div>
+  </section>;
 }
 
 const wingProjects = [...projects.filter(project => project.name !== "SYSNEY"), projects[2]];
@@ -479,7 +504,7 @@ export default function SitesLab() {
     let galleryRowTop = 0, endWidth = 0, rowStep = 0;
     const readMode = () => {
       reduced = preference.matches || Boolean(globalHost?.classList.contains("motion-paused"));
-      host.dataset.motion = reduced ? "off" : "on";
+      host.setAttribute("data-motion", reduced ? "off" : "on");
       if (reduced) title.inert = false;
       const anchor = host.querySelector<HTMLElement>("#sl-projects")!;
       const marker = host.querySelector<HTMLElement>(reduced ? ".sl-gallery-anchor" : ".sl-track-anchor")!;
@@ -601,10 +626,10 @@ export default function SitesLab() {
   }, []);
 
   return <main ref={root} className="sites-lab" data-motion="off">
-    <a className="sl-skip" href="#sl-content">Pular apresentação</a>
+    <a className="sl-skip" href="#portfolio">Pular apresentação</a>
     <header className="sl-nav">
       <Link href="/" aria-label="SYSNEY, página inicial"><Image src="/sysney-logo.svg" alt="SYSNEY" width={104} height={102} priority /></Link>
-      <nav aria-label="Navegação do laboratório"><a href="#sl-projects">Projetos</a><a href="#sl-method">Como criamos</a></nav>
+      <nav aria-label="Navegação do laboratório"><a href="#sl-projects">Projetos</a><a href="#portfolio">Demonstrações</a><a href="#sl-method">Como criamos</a></nav>
       <Link className="sl-nav-cta" href={contact}>Vamos criar <Arrow /></Link>
     </header>
 
@@ -635,6 +660,8 @@ export default function SitesLab() {
         <p className="sl-scroll-note">Role. Veja a identidade ganhar espaço. <Arrow down /></p>
       </div>
     </section>
+
+    <PortfolioDemos />
 
     <section id="sl-content" className="sl-clients sl-wrap">
       <div className="sl-section-heading"><h2>Grandes marcas.<br /><em>Relações de verdade.</em></h2><p>A SYSNEY desenvolve o SISBlink para quem vende moda no atacado. Veja como a identidade de dois dos nossos clientes aparece na plataforma.</p></div>

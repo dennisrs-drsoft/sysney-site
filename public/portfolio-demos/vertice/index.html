@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><base href="/portfolio-demos/vertice/"><meta name="robots" content="noindex,follow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'self'; object-src 'none'"><link rel="stylesheet" href="demo.css"><script type="module" src="notice.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vértice — Imóveis de alto padrão em São Paulo | Portfólio SYSNEY</title>
+<meta name="theme-color" content="#123b32"><meta name="description" content="Encontre casas, apartamentos e coberturas em São Paulo. Catálogo demonstrativo de imóveis de alto padrão.">
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
+<link rel="preload" as="font" type="font/woff2" href="bodoni-moda-latin-400-normal.woff2" crossorigin>
+<link rel="stylesheet" href="ui.css"><script type="module" src="app.js"></script><link rel="canonical" href="https://www.sysney.com/portfolio/vertice"><meta property="og:type" content="website"><meta property="og:title" content="Vértice — Imóveis de alto padrão em São Paulo | Portfólio SYSNEY"><meta property="og:description" content="Encontre casas, apartamentos e coberturas em São Paulo. Catálogo demonstrativo de imóveis de alto padrão."><meta property="og:url" content="https://www.sysney.com/portfolio/vertice"><meta property="og:image" content="https://www.sysney.com/portfolio-previews/vertice.webp"></head>
+<body>
+<header><a class="brand" href="/portfolio/vertice#inicio"><img src="logo.svg" alt="">VÉRTICE</a>
+<nav><a href="/portfolio/vertice#imoveis" data-deal="Comprar">Comprar</a><a href="/portfolio/vertice#imoveis" data-deal="Alugar">Alugar</a><a href="/portfolio/vertice#sobre">A Vértice</a></nav>
+<div class="tools"><button id="saved"><i data-icon="heart"></i><span>Favoritos</span></button><button class="outline contact">Fale conosco <i data-icon="ne"></i></button><button id="menu" aria-expanded="false" aria-label="Menu"><i data-icon="menu"></i></button></div></header>
+<main>
+<section id="inicio">
+<img class="villa" src="villa.webp" alt="" fetchpriority="high">
+<div class="hero-content">
+<h1>O extraordinário<br><em>começa em casa.</em></h1>
+<p>Imóveis de alto padrão nos bairros mais desejados de São Paulo.</p>
+</div>
+<form id="search">
+<label><i data-icon="key"></i><span>Finalidade<select id="deal" aria-label="Finalidade"><option>Comprar</option><option>Alugar</option><option value="">Todas</option></select></span></label>
+<label><i data-icon="pin"></i><span>Localização<select id="district" aria-label="Localização"></select></span></label>
+<label><i data-icon="house"></i><span>Tipo de imóvel<select id="type" aria-label="Tipo de imóvel"></select></span></label>
+<label><i data-icon="money"></i><span>Valor máximo<select id="limit" aria-label="Valor máximo"></select></span></label>
+<button class="primary"><i data-icon="search"></i>Buscar imóveis</button>
+</form>
+<div class="hero-foot"><a href="/portfolio/vertice#imoveis"><i data-icon="down"></i>Explorar imóveis</a><a href="https://www.google.com/maps/search/?api=1&amp;query=Jardim+Europa+Sao+Paulo" target="_blank" rel="noopener" id="region"><i data-icon="pin"></i> Jardim Europa, São Paulo</a></div>
+</section>
+<section class="section" id="imoveis">
+<div class="line"><h2 id="heading">Imóveis <em>em destaque</em></h2><div class="actions">
+<select id="sort" aria-label="Ordenar imóveis"><option value="">Destaques</option><option value="up">Menor preço</option><option value="down">Maior preço</option><option value="new">Mais recentes</option></select>
+<button class="outline" id="filters"><i data-icon="filter"></i>Filtros</button></div></div>
+<div class="summary"><span id="count" role="status">Carregando imóveis…</span><button id="reset" hidden>Limpar filtros ×</button></div>
+<div id="grid"></div>
+</section>
+<section id="sobre" class="section"><div class="frame"><img src="p1-1.webp" alt="Sala de estar com vista para São Paulo" loading="lazy"></div>
+<div><h2>A <em>Vértice</em></h2><p>Uma casa com jardim em Alto de Pinheiros ou um apartamento a poucos passos do parque? Nossa seleção começa pela rotina que você quer ter.</p>
+<p>Conte quais bairros, ambientes e detalhes fazem diferença para você. A equipe acompanha sua busca da primeira seleção à visita.</p>
+<button class="primary contact">Conversar com a equipe <i data-icon="ne"></i></button></div>
+</section>
+</main>
+<footer><a class="brand" href="/portfolio/vertice#inicio"><img src="logo.svg" alt="">VÉRTICE</a><small>Portfólio demonstrativo · Imóveis, imagens e valores fictícios.</small></footer>
+<dialog aria-labelledby="title"><button id="close" aria-label="Fechar">×</button><div id="body"></div><p id="error" role="alert"></p></dialog>
+</body></html>

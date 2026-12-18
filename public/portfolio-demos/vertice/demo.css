@@ -1,0 +1,4 @@
+#sysney-demo{display:block;position:fixed;inset:auto 8px 6px auto;z-index:10000;pointer-events:none;background:#121514e8;color:white;font:500 11px/1.4 system-ui;letter-spacing:normal;border-radius:6px;padding:5px 9px;text-transform:none}
+dialog:has(form:not([method=dialog]))::before{content:"Simulação local · Não use dados reais";display:block;font:600 12px/1.5 system-ui;text-align:center;color:inherit;padding:8px;letter-spacing:normal;text-transform:none}
+
+#sysney-demo a{color:#fff;text-decoration:underline;text-underline-offset:2px;pointer-events:auto;white-space:nowrap}#sysney-demo a:focus-visible{outline:2px solid #fff;outline-offset:2px}
