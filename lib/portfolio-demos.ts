@@ -7,5 +7,5 @@ export const portfolioDemos = [
   { slug: "lumina", name: "LUMINA", category: "Fotografia", description: "Portfólio de ensaios, galerias e agenda de reservas." },
   { slug: "pulso", name: "PULSO", category: "Academia e fitness", description: "Planos, programação de aulas e reservas de turmas." },
   { slug: "orbe", name: "ORBE", category: "Turismo e viagens", description: "Pesquisa de destinos, roteiros e simulação de reservas." },
-  { slug: "russ", name: "RUSS", category: "Arte & portfólio autoral", description: "Proposta conceitual independente para apresentar obras, galeria interativa, idiomas e narrativa visual com grafite e movimento.", conceptual: true },
+  { slug: "russ", name: "RUSS", category: "Arte & portfólio autoral", description: "Proposta conceitual independente para apresentar obras, galeria interativa, idiomas e narrativa visual com grafite e movimento.", conceptual: true, preview: "/portfolio-previews/russ-logo.webp" },
 ] as const;

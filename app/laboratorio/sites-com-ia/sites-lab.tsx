@@ -39,7 +39,7 @@ function PortfolioDemos() {
         {portfolioDemos.map(demo => <a className="sl-demo-card" key={demo.slug} href={`/portfolio/${demo.slug}`} aria-label={`Abrir demonstração de ${demo.name} — ${demo.category}`}>
           <div className="sl-demo-window">
             <BrowserBar title={demo.name} />
-            <Image src={`/portfolio-previews/${demo.slug}.webp`} width={960} height={600} alt={`Página inicial da demonstração ${demo.name}`} sizes="(max-width: 599px) 88vw, (max-width: 1099px) 44vw, 23vw" loading="eager" fetchPriority="low" />
+            <Image src={"preview" in demo ? demo.preview : `/portfolio-previews/${demo.slug}.webp`} width={960} height={600} alt={`Página inicial da demonstração ${demo.name}`} sizes="(max-width: 599px) 88vw, (max-width: 1099px) 44vw, 23vw" loading="eager" fetchPriority="low" />
           </div>
           <div className="sl-demo-caption">
             <div><h3>{demo.name}</h3><p>{demo.category}</p></div>
@@ -58,7 +58,7 @@ const demonstrationProjects: WingProject[] = portfolioDemos.map(demo => ({
   name: demo.name,
   action: "Abrir demonstração",
   kind: demo.category,
-  src: `/portfolio-previews/${demo.slug}.webp`,
+  src: "preview" in demo ? demo.preview : `/portfolio-previews/${demo.slug}.webp`,
   width: 960,
   height: 600,
   href: `/portfolio/${demo.slug}`,
