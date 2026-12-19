@@ -654,3 +654,31 @@
   .sl-demo-detail { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .sl-demo-window, .sl-demo-caption .sl-arrow { transition: none; } }
+
+/* The swan opens into an extended gallery without reducing the size of the original windows. */
+.sites-lab[data-motion=on] .sl-hero { height: calc(var(--sl-height) * 2.35 + var(--sl-gallery-extra, 0px)); }
+.sites-lab[data-motion=on] .sl-track-anchor { top: calc(var(--sl-height) * 1.35); }
+.sites-lab[data-motion=on] .sl-floating-projects { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.sites-lab[data-motion=on] .sl-floating-project { pointer-events: auto; }
+.sites-lab[data-motion=on] .sl-gallery-label { z-index: 4; }
+.sites-lab[data-motion=on] .sl-stage:not([data-gallery=true]) .sl-floating-project:not([data-wing-front]),
+.sl-closing-feather:not(:last-child) { box-shadow: 0 6px 14px #092b3d12; }
+.sites-lab[data-motion=on] .sl-stage:not([data-gallery=true]) .sl-floating-project .sl-window-top,
+.sl-closing-feather .sl-window-top { align-items: start; padding-block: 3px 0; }
+.sites-lab[data-motion=on] .sl-stage:not([data-gallery=true]) .sl-floating-project .sl-window-top { height: 35px; }
+.sl-floating-project[data-demo]>img,.sl-closing-feather[data-demo]>img { background: var(--sl-demo-preview-bg, #0b2635); }
+[data-demo=aurea] { --sl-demo-preview-bg: #24160e; }
+[data-demo=blackwood] { --sl-demo-preview-bg: #171614; }
+[data-demo=vertice] { --sl-demo-preview-bg: #254a46; }
+[data-demo=north] { --sl-demo-preview-bg: #f4f3f0; }
+[data-demo=brasa] { --sl-demo-preview-bg: #d52a15; }
+[data-demo=lumina] { --sl-demo-preview-bg: #2a1b11; }
+[data-demo=pulso] { --sl-demo-preview-bg: #151515; }
+[data-demo=orbe] { --sl-demo-preview-bg: #234c64; }
+.sl-case-content .sl-demo-modal-link { margin-top: 20px; }
+@media (max-width: 759px) {
+  .sites-lab[data-motion=on] .sl-stage:not([data-gallery=true]) .sl-floating-project .sl-window-top { height: 22px; padding-top: 1px; }
+  .sl-closing-feather .sl-window-top { padding-top: 1px; }
+  .sites-lab[data-motion=on] .sl-stage[data-gallery=true] .sl-floating-project .sl-window-lights { display: flex; }
+  .sites-lab[data-motion=on] .sl-stage[data-gallery=true] .sl-floating-project .sl-window-top svg { display: block; }
+}

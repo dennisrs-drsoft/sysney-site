@@ -52,10 +52,30 @@ function PortfolioDemos() {
   </section>;
 }
 
-const wingProjects = [...projects.filter(project => project.name !== "SYSNEY"), projects[2]];
+type WingProject = (typeof projects)[number] & { demo?: boolean; demoSlug?: string };
+
+const demonstrationProjects: WingProject[] = portfolioDemos.map(demo => ({
+  name: demo.name,
+  action: "Abrir demonstração",
+  kind: demo.category,
+  src: `/portfolio-previews/${demo.slug}.webp`,
+  width: 960,
+  height: 600,
+  href: `/portfolio/${demo.slug}`,
+  description: `${demo.description} Projeto fictício para demonstrar a experiência criada pela SYSNEY.`,
+  color: "tech",
+  demo: true,
+  demoSlug: demo.slug,
+}));
+
+const originalWingProjects = [...projects.filter(project => project.name !== "SYSNEY"), projects[2]];
+// Keep SYSNEY in the foreground of the closed wing; retain the original gallery order.
+const wingProjects: WingProject[] = [...originalWingProjects.slice(0, -1), ...demonstrationProjects, projects[2]];
+const galleryProjects: WingProject[] = [...originalWingProjects, ...demonstrationProjects];
+const wingPositions = galleryProjects.map(project => wingProjects.findIndex(item => item.name === project.name));
 
 function wingPose(index: number) {
-  const spread = index * 2 / (projects.length - 1);
+  const spread = index * 2 / (wingProjects.length - 1);
   return { x: .635 + spread * .016, y: .295 + spread * .115, angle: 33 - spread * 9 };
 }
 
@@ -72,13 +92,13 @@ function flapWing(button: HTMLButtonElement, group: HTMLElement | null, featherS
     { transform: "translateY(0)" },
   ], { ...timing, id: "sysney-flap" });
   feathers.forEach((feather, index) => {
-    const lift = 10 + (feathers.length - index) * .8;
+    const lift = 10.8 + (1 - index / Math.max(1, feathers.length - 1)) * 4;
     feather.animate([
       { transform: "rotate(0deg) scaleY(1)" },
       { transform: `rotate(${lift}deg) scaleY(.94)`, offset: .28 },
       { transform: "rotate(-7deg) scaleY(.98)", offset: .60 },
       { transform: "rotate(0deg) scaleY(1)" },
-    ], { ...timing, delay: index * 9, id: "sysney-flap" });
+    ], { ...timing, delay: index / Math.max(1, feathers.length - 1) * 45, id: "sysney-flap" });
   });
 }
 
@@ -376,7 +396,7 @@ function OfferStories() {
 
 export default function SitesLab() {
   const source = useRef<HTMLElement | null>(null);
-  const [selected, setSelected] = useState(projects[0]);
+  const [selected, setSelected] = useState<WingProject>(projects[0]);
   const dialog = useRef<HTMLDialogElement>(null);
   const animation = useRef<Animation | null>(null);
   const moveDialog = (closing: boolean) => {
@@ -399,7 +419,7 @@ export default function SitesLab() {
     animation.current = motion;
     motion.onfinish = () => { if (closing) panel.close(); animation.current = null; };
   };
-  const explain = (project: typeof projects[number], trigger: HTMLElement) => {
+  const explain = (project: WingProject, trigger: HTMLElement) => {
     source.current = trigger.querySelector("img") || trigger.closest("article")?.querySelector("img") || trigger;
     flushSync(() => setSelected(project));
     dialog.current?.showModal();
@@ -426,9 +446,11 @@ export default function SitesLab() {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     const globalHost = host.closest(".sysney-experience");
     const stage = host.querySelector<HTMLElement>(".sl-stage")!;
+    const navigation = host.querySelector<HTMLElement>(".sl-nav")!;
     const title = host.querySelector<HTMLElement>(".sl-hero-copy")!;
     const galleryLabel = host.querySelector<HTMLElement>(".sl-gallery-label")!;
     const swan = host.querySelector<HTMLElement>(".sl-wing-swan")!;
+    const galleryWindows = host.querySelector<HTMLElement>(".sl-floating-projects")!;
     const windows = [...host.querySelectorAll<HTMLElement>(".sl-floating-project")];
     const beats = Array.from(host.querySelectorAll<HTMLElement>(
       ".sl-clients h2, .sl-section-heading p, .sl-client-case, .sl-brand-list span, .sl-manifesto h2 span, .sl-manifesto h2 em, .sl-manifesto p, .sl-process-steps li, .sl-comparison h2, .sl-faq h2, .sl-faq details, .sl-final h2, .sl-final .sl-wrap > p, .sl-final .sl-button"
@@ -500,12 +522,17 @@ export default function SitesLab() {
       }
     }
     let width = 0, height = 0, start = 0, length = 1, target = 0, current = 0, lastTime = 0, frame = 0, dirty = true, reduced = false;
-    let mobileFanTop = 0, mobileFanWidth = 0;
-    let galleryRowTop = 0, endWidth = 0, rowStep = 0;
+    let mobileFanTop = 0, mobileFanWidth = 0, desktopFanTop = 0, desktopFanWidth = 0;
+    let galleryRowTop = 0, galleryBottom = 0, endWidth = 0, rowStep = 0;
+    let openingLength = 1, galleryPan = 0, galleryScroll = 1, bar = 0, columns = 3;
     const readMode = () => {
       reduced = preference.matches || Boolean(globalHost?.classList.contains("motion-paused"));
       host.setAttribute("data-motion", reduced ? "off" : "on");
-      if (reduced) title.inert = false;
+      if (reduced) {
+        title.inert = false;
+        windows.forEach(node => { node.inert = false; });
+        galleryWindows.style.removeProperty("clip-path");
+      }
       const anchor = host.querySelector<HTMLElement>("#sl-projects")!;
       const marker = host.querySelector<HTMLElement>(reduced ? ".sl-gallery-anchor" : ".sl-track-anchor")!;
       if (anchor !== marker) { anchor.removeAttribute("id"); marker.id = "sl-projects"; }
@@ -520,7 +547,6 @@ export default function SitesLab() {
         host.style.setProperty("--sl-height", `${height}px`);
       }
       start = track.getBoundingClientRect().top + scrollY;
-      length = Math.max(1, track.offsetHeight - height);
       const mobile = width < 760;
       galleryRowTop = galleryLabel.offsetTop + galleryLabel.offsetHeight + (mobile ? 8 : 14);
       const proof = host.querySelector<HTMLElement>(".sl-first-proof")!;
@@ -531,14 +557,25 @@ export default function SitesLab() {
       const verticalSpace = proof.offsetTop - mobileFanTop - 18;
       // The rotated windows and the swan share a footprint wider than one window.
       mobileFanWidth = Math.min(width * .37, sideSpace / 1.38, verticalSpace / 1.45);
-      if (mobileFanWidth < width * .23) {
+      if (mobileFanWidth < width * .18) {
         mobileFanTop = title.offsetTop + title.offsetHeight + 3;
         mobileFanWidth = Math.max(28, Math.min(width * .37, (proof.offsetTop - mobileFanTop - 18) / 1.45));
       }
-      rowStep = (proof.offsetTop - (mobile ? 20 : 10) - galleryRowTop) / (mobile ? 3 : 2);
-      const bar = windows[0].querySelector<HTMLElement>(".sl-window-top")!.offsetHeight;
-      endWidth = Math.max(1, Math.min(width * .89 / (mobile ? 2 : 3) - 10, (rowStep - bar - 10) * 16 / 9));
-      const windowWidth = mobile ? mobileFanWidth : Math.min(width * .255, height * .395);
+      // At short desktop heights leave room for the navigation above the swan's head.
+      desktopFanTop = navigation.offsetHeight + 6;
+      desktopFanWidth = Math.max(28, Math.min(width * .255, height * .395, (proof.offsetTop - desktopFanTop - 18) / 1.68));
+      columns = width < 900 ? 2 : 3;
+      const visibleRows = columns === 2 ? (height < 760 ? 2 : 3) : height < 720 ? 1 : 2;
+      galleryBottom = proof.offsetTop - (mobile ? 20 : 10);
+      rowStep = Math.max(1, (galleryBottom - galleryRowTop) / visibleRows);
+      bar = windows[0].querySelector<HTMLElement>(".sl-window-top")!.offsetHeight;
+      endWidth = Math.max(1, Math.min(width * .89 / columns - 10, (rowStep - bar - 10) * 16 / 9));
+      openingLength = height * 1.35;
+      galleryPan = Math.max(0, Math.ceil(windows.length / columns) - visibleRows) * rowStep;
+      galleryScroll = galleryPan * 1.25;
+      track.style.setProperty("--sl-gallery-extra", `${galleryScroll + height * .12}px`);
+      length = Math.max(1, track.offsetHeight - height);
+      const windowWidth = mobile ? mobileFanWidth : desktopFanWidth;
       const swanWidth = mobile ? windowWidth * 1.16 : windowWidth * 1.1;
       closingWing.style.setProperty("--closing-card-width", `${windowWidth}px`);
       finale.style.setProperty("--closing-art-height", `${Math.max(swanWidth * 1.22, windowWidth * 1.52)}px`);
@@ -558,55 +595,68 @@ export default function SitesLab() {
       if (Math.abs(target - current) < .0001) current = target;
       if (!reduced) {
         const mobile = width < 760;
-        const spread = smooth(current);
+        const opening = clamp(current * length / openingLength);
+        const pan = galleryPan * clamp((current * length - openingLength) / Math.max(1, galleryScroll));
+        const spread = smooth(opening);
         const galleryStart = .25;
-        stage.style.setProperty("--gallery-light", String(smooth((current - .16) / .17)));
-        stage.dataset.gallery = String(current >= galleryStart);
-        (swan as HTMLButtonElement).disabled = current >= galleryStart;
+        stage.style.setProperty("--gallery-light", String(smooth((opening - .16) / .17)));
+        stage.dataset.gallery = String(opening >= galleryStart);
+        (swan as HTMLButtonElement).disabled = opening >= galleryStart;
         const exit = Math.max(0, scrollY - start - length);
         stage.style.visibility = scrollY > start + track.offsetHeight ? "hidden" : "visible";
         stage.style.transform = exit ? `translate3d(0,${-exit}px,0)` : "none";
-        const showGallery = current >= galleryStart;
+        const showGallery = opening >= galleryStart;
         title.style.opacity = showGallery ? "0" : "1";
         title.inert = showGallery;
         galleryLabel.inert = !showGallery;
         galleryLabel.style.opacity = showGallery ? "1" : "0";
-        galleryLabel.style.translate = showGallery ? `0 ${8 * (1 - smooth((current - galleryStart) / .09))}px` : "";
-        const beginWidth = mobile ? mobileFanWidth : Math.min(width * .255, height * .395);
+        galleryLabel.style.translate = showGallery ? `0 ${8 * (1 - smooth((opening - galleryStart) / .09))}px` : "";
+        const beginWidth = mobile ? mobileFanWidth : desktopFanWidth;
         const birdWidth = mobile ? beginWidth * 1.16 : beginWidth * 1.1;
         const birdRight = width * (mobile ? .94 : .987);
         const birdLeft = birdRight - birdWidth;
         const cardHeight = beginWidth * 9 / 16 + (mobile ? 22 : 86);
         const startY = mobile
-          ? mobileFanTop + beginWidth * .60 - birdWidth * .295 + cardHeight * .22
-          : height * .36 - Math.max(0, 770 - height) * .22;
+          ? mobileFanTop + beginWidth * .60 - birdWidth * .295 + cardHeight * .22 - (height < 760 ? 12 : 0)
+          : Math.max(desktopFanTop + birdWidth * .53, height * .36 - Math.max(0, 770 - height) * .22);
         const logoTop = height * .065;
         const logoWidth = Math.min(birdWidth, (galleryRowTop - logoTop - 24) * 475 / 575);
         const visibleWidth = birdWidth + (logoWidth - birdWidth) * spread;
         const initialTop = startY - birdWidth * .53;
         swan.style.width = visibleWidth + "px";
         swan.style.transform = `translate3d(${birdRight - visibleWidth}px,${initialTop + (logoTop - initialTop) * spread}px,0)`;
-        const columns = mobile ? 2 : 3;
+        // Clip the moving rows within the gallery only after the wing starts opening.
+        const clipTop = Math.max(0, galleryRowTop - 5) * smooth((opening - .52) / .48);
+        const clipBottom = Math.max(0, height - galleryBottom) * smooth((opening - .08) / .17);
+        galleryWindows.style.clipPath = `inset(${clipTop}px 0 ${clipBottom}px 0)`;
         windows.forEach((node, index) => {
-          const i = index * 2 / (windows.length - 1);
-          const t = smooth((current - i * .075) / .85);
+          const wingIndex = wingPositions[index];
+          const i = wingIndex * 2 / (windows.length - 1);
+          const t = smooth((opening - i * .075) / .85);
           const arc = 4 * t * (1 - t);
           const cardWidth = beginWidth + (endWidth - beginWidth) * t;
           // The right edge of the closed fan meets the wing inside the logo.
-          const pose = wingPose(index);
+          const pose = wingPose(wingIndex);
           const x0 = birdLeft + birdWidth * pose.x - beginWidth * .95;
           const y0 = startY + birdWidth * pose.y - cardHeight * .22;
           const gap = mobile ? Math.max(10, Math.min(24, width * .89 - endWidth * columns)) : Math.min(40, width * .024);
-          const gridWidth = columns * endWidth + (columns - 1) * gap;
-          const x1 = (width - gridWidth) / 2 + (index % columns) * (endWidth + gap);
-          const y1 = galleryRowTop + Math.floor(index / columns) * rowStep;
+          const position = index;
+          const row = Math.floor(position / columns);
+          const rowItems = Math.min(columns, windows.length - row * columns);
+          const gridWidth = rowItems * endWidth + (rowItems - 1) * gap;
+          const x1 = (width - gridWidth) / 2 + (position % columns) * (endWidth + gap);
+          const y1 = galleryRowTop + row * rowStep - pan;
           // Separate the tips vertically before the cards travel across the stage.
           const x = x0 + (x1 - x0) * t * t;
           const arcHeight = birdWidth * (-.24 + i * .08);
           const y = y0 + (y1 - y0) * t - arc * arcHeight;
           const angle = pose.angle * (1 - t) + arc * (16 - i * 13);
-          node.style.width = cardWidth + "px";
+          const cardSize = cardWidth + "px";
+          if (node.style.width !== cardSize) node.style.width = cardSize;
           node.style.transform = `translate3d(${x}px,${y}px,0) perspective(900px) rotateY(${arc * (13 - i * 8)}deg) rotate(${angle}deg)`;
+          const cardBottom = y + (cardWidth * 9 / 16 + bar);
+          const outsideGallery = opening < galleryStart ? wingIndex !== windows.length - 1 : y < clipTop - 6 || cardBottom > height - clipBottom + 6;
+          if (node.inert !== outsideGallery) node.inert = outsideGallery;
         });
       }
       if (current !== target) frame = requestAnimationFrame(draw);
@@ -643,16 +693,16 @@ export default function SitesLab() {
           <Link className="sl-button" href={contact}>Quero criar meu site <Arrow /></Link>
           <a className="sl-text-link" href="#sl-projects">Conheça nossos projetos <Arrow down /></a>
         </div>
-        <div className="sl-gallery-label"><h2>O que seu site<br /><em>convida a fazer?</em></h2><p>Escolha uma tela para conhecer o projeto.</p></div>
+        <div className="sl-gallery-label"><h2>O que seu site<br /><em>convida a fazer?</em></h2><p>Role para explorar os {wingProjects.length} projetos.</p></div>
         <button className="sl-wing-swan sl-swan-trigger" type="button" aria-label="Animar as asas do cisne" onClick={event => {
           const stage = event.currentTarget.closest<HTMLElement>(".sl-stage");
           if (stage?.dataset.gallery !== "true") flapWing(event.currentTarget, stage, ".sl-floating-project");
         }}><Image src="/sysney-cisne.svg" alt="" width={475} height={575} priority /></button>
         <span id="sl-projects" className="sl-gallery-anchor" aria-hidden="true" />
         <div className="sl-floating-projects" aria-label="Projetos desenvolvidos pela SYSNEY">
-          {wingProjects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${i}`} key={project.name} style={{zIndex: 3 + i}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
+          {galleryProjects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${wingPositions[i]}`} data-demo={project.demoSlug} data-wing-front={project.name === "SYSNEY" ? "true" : undefined} key={project.name} style={{zIndex: 3 + wingPositions[i]}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
             <BrowserBar title={project.name} />
-            <Image src={project.src} alt={`Site ${project.name} desenvolvido pela SYSNEY`} width={project.width} height={project.height} priority sizes="(max-width: 759px) 76vw, 29vw" />
+            <Image src={project.src} alt={`Site ${project.name} desenvolvido pela SYSNEY`} width={project.width} height={project.height} priority={!project.demo} loading={project.demo ? "eager" : undefined} fetchPriority={project.demo ? "low" : undefined} sizes="(max-width: 759px) 48vw, 29vw" />
             <div className="sl-window-caption"><strong>{project.name}</strong><span>{project.action} ↗</span></div>
           </button>)}
         </div>
@@ -740,11 +790,12 @@ export default function SitesLab() {
       }><Image src="/sysney-cisne.svg" alt="" width={475} height={575} /></button>
       {wingProjects.map((project, index) => {
         const pose = wingPose(index);
-        return <div className="sl-closing-feather" aria-hidden="true" key={project.name} style={{
+        const spread = index / (wingProjects.length - 1);
+        return <div className="sl-closing-feather" data-demo={project.demoSlug} aria-hidden="true" key={project.name} style={{
           right: `calc(var(--closing-bird-width, 60%) * ${1 - pose.x} - var(--closing-card-width, 52%) * .05)`,
           top: `calc(var(--closing-bird-width, 60%) * ${pose.y + .53} - var(--closing-card-offset, 0px))`,
-          transform: `rotate(calc(${pose.angle}deg + ${14 - index * 6}deg * (1 - var(--wing-close, 1))))`,
-          translate: `calc(${(index - 2.5) * 8}% * (1 - var(--wing-close, 1))) 0`,
+          transform: `rotate(calc(${pose.angle}deg + ${14 - spread * 30}deg * (1 - var(--wing-close, 1))))`,
+          translate: `calc(${(spread - .5) * 40}% * (1 - var(--wing-close, 1))) 0`,
         }}>
           <BrowserBar title={project.name} />
           <Image src={project.src} alt="" width={project.width} height={project.height} sizes="(max-width:759px) 42vw, 21vw" />
@@ -755,7 +806,7 @@ export default function SitesLab() {
       <div className="sl-case-content">
         <button type="button" className="sl-case-close" onClick={() => moveDialog(true)} autoFocus>Fechar ×</button>
         <Image src={selected.src} alt={`Tela de ${selected.name}`} width={selected.width} height={selected.height} sizes="(max-width:759px) 90vw, 760px" />
-        <div><small>{selected.kind}</small><h2 id="sl-case-name">{selected.name}</h2><p>{selected.description}</p></div>
+        <div><small>{selected.kind}</small><h2 id="sl-case-name">{selected.name}</h2><p>{selected.description}</p>{selected.demo && <a className="sl-button sl-demo-modal-link" href={selected.href}>Abrir demonstração <Arrow /></a>}</div>
       </div>
     </dialog>
   </main>;
