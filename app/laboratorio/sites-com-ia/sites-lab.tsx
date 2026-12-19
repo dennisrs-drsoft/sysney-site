@@ -68,10 +68,17 @@ const demonstrationProjects: WingProject[] = portfolioDemos.map(demo => ({
   demoSlug: demo.slug,
 }));
 
-const originalWingProjects = [...projects.filter(project => project.name !== "SYSNEY"), projects[2]];
-// Keep SYSNEY in the foreground of the closed wing; retain the original gallery order.
-const wingProjects: WingProject[] = [...originalWingProjects.slice(0, -1), ...demonstrationProjects, projects[2]];
-const galleryProjects: WingProject[] = [...originalWingProjects, ...demonstrationProjects];
+const galleryProjects: WingProject[] = [
+  ...demonstrationProjects,
+  projects[0], // Meih Carvalho
+  projects[3], // Lacoste
+  projects[1], // Agora Tem Play
+  projects[2], // SYSNEY
+  projects[4], // Levi’s
+  projects[5], // Pronta entrega
+];
+// The gallery order is independent of the stack: SYSNEY stays in the foreground of the wing.
+const wingProjects: WingProject[] = [...galleryProjects.filter(project => project.name !== "SYSNEY"), projects[2]];
 const wingPositions = galleryProjects.map(project => wingProjects.findIndex(item => item.name === project.name));
 
 function wingPose(index: number) {
@@ -524,7 +531,7 @@ export default function SitesLab() {
     let width = 0, height = 0, start = 0, length = 1, target = 0, current = 0, lastTime = 0, frame = 0, dirty = true, reduced = false;
     let mobileFanTop = 0, mobileFanWidth = 0, desktopFanTop = 0, desktopFanWidth = 0;
     let galleryRowTop = 0, galleryBottom = 0, endWidth = 0, rowStep = 0;
-    let openingLength = 1, galleryPan = 0, galleryScroll = 1, bar = 0, columns = 3;
+    let openingLength = 1, galleryPan = 0, galleryScroll = 1, bar = 0, columns = 3, columnGap = 12;
     const readMode = () => {
       reduced = preference.matches || Boolean(globalHost?.classList.contains("motion-paused"));
       host.setAttribute("data-motion", reduced ? "off" : "on");
@@ -564,12 +571,24 @@ export default function SitesLab() {
       // At short desktop heights leave room for the navigation above the swan's head.
       desktopFanTop = navigation.offsetHeight + 6;
       desktopFanWidth = Math.max(28, Math.min(width * .255, height * .395, (proof.offsetTop - desktopFanTop - 18) / 1.68));
-      columns = width < 900 ? 2 : 3;
-      const visibleRows = columns === 2 ? (height < 760 ? 2 : 3) : height < 720 ? 1 : 2;
       galleryBottom = proof.offsetTop - (mobile ? 20 : 10);
-      rowStep = Math.max(1, (galleryBottom - galleryRowTop) / visibleRows);
       bar = windows[0].querySelector<HTMLElement>(".sl-window-top")!.offsetHeight;
-      endWidth = Math.max(1, Math.min(width * .89 / columns - 10, (rowStep - bar - 10) * 16 / 9));
+      const availableWidth = width * (mobile ? .88 : .89);
+      const availableHeight = Math.max(1, galleryBottom - galleryRowTop);
+      columnGap = Math.max(10, Math.min(24, width * .014));
+      const rowGap = 10;
+      const preferredWidth = mobile ? Math.max(164, width * .26) : Math.max(190, Math.min(330, width * .22));
+      const heightLimit = Math.max(1, (availableHeight - bar - rowGap) * 16 / 9);
+      const targetWidth = Math.min(preferredWidth, heightLimit);
+      // Fit as many full-width columns as the viewport permits, with a modest size tolerance.
+      const minWidth = targetWidth * .9;
+      columns = Math.max(1, Math.min(windows.length, Math.floor((availableWidth + columnGap) / (minWidth + columnGap))));
+      const widthLimit = (availableWidth - columnGap * (columns - 1)) / columns;
+      const totalRows = Math.ceil(windows.length / columns);
+      const minRowHeight = bar + widthLimit * .9 * 9 / 16 + rowGap;
+      const visibleRows = Math.max(1, Math.min(totalRows, Math.floor((availableHeight + rowGap) / minRowHeight)));
+      rowStep = availableHeight / visibleRows;
+      endWidth = Math.max(1, Math.min(widthLimit, (rowStep - bar - rowGap) * 16 / 9));
       openingLength = height * 1.35;
       galleryPan = Math.max(0, Math.ceil(windows.length / columns) - visibleRows) * rowStep;
       galleryScroll = galleryPan * 1.25;
@@ -639,12 +658,11 @@ export default function SitesLab() {
           const pose = wingPose(wingIndex);
           const x0 = birdLeft + birdWidth * pose.x - beginWidth * .95;
           const y0 = startY + birdWidth * pose.y - cardHeight * .22;
-          const gap = mobile ? Math.max(10, Math.min(24, width * .89 - endWidth * columns)) : Math.min(40, width * .024);
           const position = index;
           const row = Math.floor(position / columns);
           const rowItems = Math.min(columns, windows.length - row * columns);
-          const gridWidth = rowItems * endWidth + (rowItems - 1) * gap;
-          const x1 = (width - gridWidth) / 2 + (position % columns) * (endWidth + gap);
+          const gridWidth = rowItems * endWidth + (rowItems - 1) * columnGap;
+          const x1 = (width - gridWidth) / 2 + (position % columns) * (endWidth + columnGap);
           const y1 = galleryRowTop + row * rowStep - pan;
           // Separate the tips vertically before the cards travel across the stage.
           const x = x0 + (x1 - x0) * t * t;
@@ -702,7 +720,7 @@ export default function SitesLab() {
         <div className="sl-floating-projects" aria-label="Projetos desenvolvidos pela SYSNEY">
           {galleryProjects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${wingPositions[i]}`} data-demo={project.demoSlug} data-wing-front={project.name === "SYSNEY" ? "true" : undefined} key={project.name} style={{zIndex: 3 + wingPositions[i]}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
             <BrowserBar title={project.name} />
-            <Image src={project.src} alt={`Site ${project.name} desenvolvido pela SYSNEY`} width={project.width} height={project.height} priority={!project.demo} loading={project.demo ? "eager" : undefined} fetchPriority={project.demo ? "low" : undefined} sizes="(max-width: 759px) 48vw, 29vw" />
+            <Image src={project.src} alt={`Site ${project.name} desenvolvido pela SYSNEY`} width={project.width} height={project.height} priority={!project.demo} loading={project.demo ? "eager" : undefined} fetchPriority={project.demo ? "low" : undefined} sizes="(max-width: 500px) 48vw, (max-width: 900px) 33vw, (max-width: 1600px) 26vw, 23vw" />
             <div className="sl-window-caption"><strong>{project.name}</strong><span>{project.action} ↗</span></div>
           </button>)}
         </div>

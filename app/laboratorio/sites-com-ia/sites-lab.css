@@ -657,6 +657,7 @@
 
 /* The swan opens into an extended gallery without reducing the size of the original windows. */
 .sites-lab[data-motion=on] .sl-hero { height: calc(var(--sl-height) * 2.35 + var(--sl-gallery-extra, 0px)); }
+.sites-lab[data-motion=off] .sl-floating-projects { grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(145px, 19vw, 290px)), 1fr)); gap: clamp(10px, 1.4vw, 24px); }
 .sites-lab[data-motion=on] .sl-track-anchor { top: calc(var(--sl-height) * 1.35); }
 .sites-lab[data-motion=on] .sl-floating-projects { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .sites-lab[data-motion=on] .sl-floating-project { pointer-events: auto; }
