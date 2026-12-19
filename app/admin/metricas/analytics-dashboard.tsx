@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./analytics.module.css";
 
 type Rank = { name: string; value: number };
@@ -61,24 +61,18 @@ function CountingValue({value,formatter}:{value:number;formatter:(value:number)=
   return <span className={styles.animatedValue}><span aria-hidden="true">{formatter(current)}</span><span className={styles.srOnly}>{formatter(value)}</span></span>;
 }
 
-const loadingStages=["Consulta","Leitura dos dados","Painel atualizado"] as const;
-const loadingMessages=["Consultando visitas e interações","Lendo os dados recebidos","Preparando indicadores e gráficos","Audiência atualizada"] as const;
-type LoadProgress=0|1|2|3;
+const loadingMessages = ["Consultando visitas e interações", "Lendo os dados recebidos", "Preparando os gráficos", "Audiência atualizada"];
+type LoadProgress = 0 | 1 | 2 | 3;
 
-function LoadingNotice({progress,hasPrevious}:{progress:LoadProgress;hasPrevious:boolean}) {
-  const finished=progress===3;
-  const remaining=loadingStages.length-progress;
-  return <div className={`${styles.loadingPanel} ${finished?styles.loadingComplete:""}`} role="status" aria-live="polite">
-    <div className={styles.loaderEmblem}>
-      <Image src={finished?"/sysney-cisne.svg":"/sysney-cisne-carregamento.svg"} alt="" width={48} height={58} unoptimized/>
-      {finished&&<span className={styles.loaderCheck}><Icon type="check"/></span>}
-    </div>
-    <div className={styles.loadingCopy}><strong>{loadingMessages[progress]}</strong><span>{finished?"Todos os indicadores estão prontos.":hasPrevious?"Você pode continuar explorando os dados da última consulta.":"Os indicadores aparecem assim que os dados forem recebidos."}</span></div>
-    <div className={styles.loadTracker}>
-      <div className={styles.loadCount}><strong>{progress} de {loadingStages.length} etapas concluídas</strong><span>{remaining===0?"Concluído":`${remaining} ${remaining===1?"restante":"restantes"}`}</span></div>
-      <div className={styles.loadStages} role="progressbar" aria-label="Etapas da atualização" aria-valuemin={0} aria-valuemax={loadingStages.length} aria-valuenow={progress} aria-valuetext={`${progress} de ${loadingStages.length} etapas concluídas`}>
-        {loadingStages.map((stage,index)=><div key={stage} className={index<progress?styles.stageDone:index===progress?styles.stageCurrent:styles.stagePending}><span className={styles.stageMeter}/><span>{stage}</span></div>)}
-      </div>
+function LoadingNotice({ progress }: { progress: LoadProgress }) {
+  const remaining = 3 - progress;
+  return <div className={styles.loadingPanel} role="status">
+    <strong>{loadingMessages[progress]}</strong>
+    <span>{progress} de 3 <span className={styles.stageDescription}>etapas · {remaining} {remaining === 1 ? "restante" : "restantes"}</span></span>
+    <div className={styles.loadStages} role="progressbar" aria-label="Etapas da atualização" aria-valuemin={0} aria-valuemax={3} aria-valuenow={progress}>
+      {["Consulta", "Leitura dos dados", "Painel atualizado"].map((stage, i) =>
+        <span key={stage} title={stage} className={i < progress ? styles.stageDone : i === progress ? styles.stageCurrent : undefined}/>
+      )}
     </div>
   </div>;
 }
@@ -86,9 +80,24 @@ function LoadingNotice({progress,hasPrevious}:{progress:LoadProgress;hasPrevious
 function Trend({ report }: { report: Report }) {
   const [metric, setMetric] = useState<"views" | "sessions" | "clicks">("views");
   const [selected, setSelected] = useState<number | null>(null);
+  const graph = useRef<HTMLDivElement>(null);
+  const [size,setSize] = useState({width:790,height:160});
+  useLayoutEffect(() => {
+    const element = graph.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setSize({width:entry.contentRect.width,height:entry.contentRect.height});
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const rows = report.timeline;
   const max = Math.ceil(Math.max(3, ...rows.map(row => row[metric])) / 3) * 3;
-  const points = rows.map((row, i) => [45 + (rows.length === 1 ? 350 : i / (rows.length - 1) * 700), 122 - row[metric] / max * 96]);
+  const {width,height} = size;
+  const left = 15 + format(max).length * 7, right = width - 22, bottom = height - 20;
+  const step = (right-left) / Math.max(1,rows.length-1);
+  const interval = Math.max(1, Math.ceil((rows.length - 1) / Math.max(1,Math.floor((right-left)/65))));
+  const points = rows.map((row, i) => [left + (rows.length === 1 ? step / 2 : i * step), bottom - row[metric] / max * (bottom-10)]);
   const line = points.map(([x, y]) => `${x},${y}`).join(" ");
   const index = Math.min(selected ?? Math.max(0, rows.length - 1), rows.length - 1);
   const focus = rows[index];
@@ -97,25 +106,68 @@ function Trend({ report }: { report: Report }) {
       <div className={styles.metricSwitch}>{([["views", "Páginas"], ["sessions", "Visitas"], ["clicks", "Cliques"]] as const).map(([id, label]) => <button key={id} aria-pressed={metric === id} onClick={() => {setMetric(id); setSelected(null);}}>{label}</button>)}</div>
     </div>
     <div className={styles.chartNumber}><strong>{selected===null?<AnimatedNumber value={focus?.[metric]||0}/>:format(focus?.[metric]||0)}</strong><span>{focus ? dayLabel(focus.name) : "—"} · use o cursor para explorar</span></div>
-    <div className={styles.graph}><svg key={`${report.generatedAt}-${metric}`} viewBox="0 0 790 160" role="img" aria-label={`Evolução de ${metric === "views" ? "visualizações" : metric === "sessions" ? "visitas" : "cliques"}`}>
+    <div ref={graph} className={styles.graph}><svg key={`${report.generatedAt}-${metric}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Evolução de ${metric === "views" ? "visualizações" : metric === "sessions" ? "visitas" : "cliques"}`}>
       <defs><linearGradient id="audience-area" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#69e5e3" stopOpacity=".42"/><stop offset="1" stopColor="#69e5e3" stopOpacity="0"/></linearGradient><linearGradient id="audience-line"><stop stopColor="#52bace"/><stop offset=".55" stopColor="#9cfcdf"/><stop offset="1" stopColor="#77dff0"/></linearGradient></defs>
-      {[0, 1, 2, 3].map(n => <g key={n}><line x1="45" x2="745" y1={26 + n * 32} y2={26 + n * 32} stroke="#8ab5c2" strokeOpacity=".21" strokeDasharray="4 6"/><text x="36" y={30+n*32} textAnchor="end" fill="#a9cbd5" fontSize="12">{format(Math.round(max * (1-n/3)))}</text></g>)}
-      {points.length > 1 && <polygon className={styles.plotArea} fill="url(#audience-area)" points={`45,122 ${line} 745,122`}/>}
-      <polyline className={styles.plotLine} points={line} pathLength="1" fill="none" stroke="url(#audience-line)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
-      {selected!==null&&points[index]&&<line x1={points[index][0]} x2={points[index][0]} y1="14" y2="122" stroke="#bdedef" strokeOpacity=".45" strokeDasharray="3 4"/>}
-      {points.map(([x,y], i) => <g key={rows[i].name}><circle cx={x} cy={y} r={index===i ? 6 : 3} fill={index===i?"#fff":"#70e7dc"} opacity={rows.length>40&&index!==i?.4:1}/>{(i===0 || i===rows.length-1 || i%Math.ceil(rows.length/5)===0) && <text x={x} y="148" fontSize="12" fill="#a9cbd5" textAnchor="middle">{dayLabel(rows[i].name)}</text>}<rect x={Math.max(30,x-Math.max(6,350/Math.max(1,rows.length-1)))} y="12" width={Math.max(12,700/Math.max(1,rows.length-1))} height="117" fill="transparent" onPointerEnter={()=>setSelected(i)} onPointerDown={()=>setSelected(i)}/></g>)}
+      {[0, 1, 2, 3].map(n => {
+        const y = bottom - (bottom-10)*n/3;
+        return <g key={n}><line x1={left} x2={right} y1={y} y2={y} stroke="#8ab5c2" strokeOpacity=".21" strokeDasharray="4 6"/>
+          <text x={left-8} y={y+4} textAnchor="end" fill="#bcd8df" fontSize="11">{format(max*n/3)}</text></g>;
+      })}
+      {points.length > 1 && <polygon className={styles.plotArea} fill="url(#audience-area)" points={`${left},${bottom} ${line} ${right},${bottom}`}/>}
+      <polyline className={styles.plotLine} points={line} pathLength="1" fill="none" stroke="url(#audience-line)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>
+      {selected!==null&&points[index]&&<line x1={points[index][0]} x2={points[index][0]} y1="8" y2={bottom} stroke="#bdedef" strokeOpacity=".45" strokeDasharray="3 4"/>}
+      {points.map(([x,y], i) => <g key={rows[i].name}>
+        <circle cx={x} cy={y} r={index===i ? 5 : 2.5} fill={index===i?"#fff":"#70e7dc"} opacity={rows.length>40&&index!==i?.4:1}/>
+        {(i===0 || i===rows.length-1 || (i%interval===0 && right-x>46)) &&
+          <text x={x} y={height-3} fontSize="11" fill="#bcd8df" textAnchor="middle">{dayLabel(rows[i].name)}</text>}
+        <rect x={x-step/2} y="0" width={step} height={height} fill="transparent" onPointerEnter={()=>setSelected(i)} onPointerDown={()=>setSelected(i)}/>
+      </g>)}
     </svg></div>
     <input className={styles.scrubber} aria-label="Explorar dia do gráfico" type="range" min={0} max={Math.max(0,rows.length-1)} value={index<0?0:index} onChange={e=>setSelected(Number(e.target.value))}/>
   </section>;
 }
 
+// Measure only the space left below the heading. Paging never increases the panel height.
+function usePanelPages(count: number, limit: number, overview: boolean, title: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [capacity, setCapacity] = useState(limit);
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(count / capacity));
+  const index = Math.min(page, pages - 1);
+  const start = index * capacity;
+
+  useLayoutEffect(() => {
+    const body = ref.current;
+    if (!body) return;
+    const measure = () => {
+      const css = getComputedStyle(body);
+      const rowHeight = parseFloat(css.getPropertyValue("--row-size"));
+      const columns = Number(css.getPropertyValue("--columns")) || 1;
+      const header = body.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+      const rows = rowHeight ? Math.max(1, Math.floor((body.clientHeight - header - 1) / rowHeight)) : limit;
+      setCapacity(overview ? Math.min(rows, limit) : rows * columns);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [count, limit, overview]);
+
+  const pager = !overview && pages > 1 && <div className={styles.pager}>
+    <button aria-label={`Anterior em ${title}`} disabled={!index} onClick={() => setPage(index - 1)}><Icon type="arrow"/></button>
+    <span aria-live="polite">{index + 1}/{pages}</span>
+    <button aria-label={`Próxima em ${title}`} disabled={index === pages - 1} onClick={() => setPage(index + 1)}><Icon type="arrow"/></button>
+  </div>;
+  return { ref, start, end: start + capacity, pager };
+}
+
 function Ranking({ title, subtitle, items, total, limit=6, onDetails }: { title: string; subtitle?: string; items: Rank[]; total?: number; limit?: number; onDetails?: () => void }) {
-  const [expanded,setExpanded]=useState(false);
+  const {ref, start, end, pager} = usePanelPages(items.length, limit, Boolean(onDetails), title);
   const revision=useContext(MotionRevision);
   const denominator=total ?? items.reduce((sum,item)=>sum+item.value,0);
   const max=Math.max(1,denominator);
-  return <section className={styles.panel}><div className={styles.tableHeading}><div><h2>{title}</h2>{subtitle&&<p className={styles.sub}>{subtitle}</p>}</div>{onDetails?<button className={styles.textButton} onClick={onDetails}>Detalhes<span className={styles.srOnly}> de {title.toLowerCase()}</span></button>:items.length>limit&&<button className={styles.textButton} onClick={()=>setExpanded(!expanded)}>{expanded?"Mostrar menos":"Ver todos"}</button>}</div>
-    {items.length ? <div className={styles.rankList}>{items.slice(0,expanded?items.length:limit).map((item,i)=><div className={styles.rank} key={item.name}><div><span title={item.name}>{display(item.name)}</span><strong><AnimatedNumber value={item.value}/> <small><AnimatedNumber value={percentage(item.value,denominator)} formatter={formatPercent}/></small></strong></div><div className={styles.track}><span key={revision} style={{"--bar":`${item.value/max*100}%`,"--tone":colors[i%colors.length]} as React.CSSProperties}/></div></div>)}</div> : <p className={styles.emptySmall}>Sem registros neste período.</p>}
+  return <section className={styles.panel}><div className={styles.tableHeading}><div><h2>{title}</h2>{subtitle&&<p className={styles.sub}>{subtitle}</p>}</div>{onDetails?<button className={styles.textButton} onClick={onDetails}>Detalhes<span className={styles.srOnly}> de {title.toLowerCase()}</span></button>:pager}</div>
+    {items.length ? <div ref={ref} className={styles.rankList}>{items.slice(start,end).map((item,i)=><div className={styles.rank} key={item.name}><div><span title={item.name}>{display(item.name)}</span><strong><AnimatedNumber value={item.value}/> <small><AnimatedNumber value={percentage(item.value,denominator)} formatter={formatPercent}/></small></strong></div><div className={styles.track}><span key={revision} style={{"--bar":`${item.value/max*100}%`,"--tone":colors[(start+i)%colors.length]} as React.CSSProperties}/></div></div>)}</div> : <p className={styles.emptySmall}>Sem registros neste período.</p>}
   </section>;
 }
 function Devices({ report, onDetails }: { report: Report; onDetails?: () => void }) {
@@ -123,16 +175,44 @@ function Devices({ report, onDetails }: { report: Report; onDetails?: () => void
   const [selectedDevice,setSelectedDevice]=useState<string|null>(null);
   const [hoveredDevice,setHoveredDevice]=useState<string|null>(null);
   const focusedDevice=items.find(item=>item.name===(hoveredDevice??selectedDevice));
-  const segments=items.map((item,i)=>{
-    const prior=items.slice(0,i).reduce((sum,entry)=>sum+entry.value,0);
-    const start=total?prior/total*100:0;
-    const end=total?(prior+item.value)/total*100:0;
-    return `${colors[i%colors.length]} ${start}% ${end}%`;
+  function toggle(name: string) {
+    setSelectedDevice(previous => previous === name ? null : name);
+  }
+  const segments = !total ? null : items.map((item, i) => {
+    const start = items.slice(0,i).reduce((sum,entry) => sum + entry.value, 0);
+    return <circle key={item.name} cx="60" cy="60" r="49" pathLength="100" fill="none"
+      stroke={colors[i % colors.length]} strokeWidth="16"
+      strokeDasharray={`${item.value / total * 100} 100`} strokeDashoffset={-start / total * 100}
+      data-active={focusedDevice ? focusedDevice.name === item.name : undefined}
+      onPointerEnter={event => { if (event.pointerType !== "touch") setHoveredDevice(item.name); }}
+      onPointerLeave={() => setHoveredDevice(null)} onClick={() => toggle(item.name)}/>;
   });
   return <section className={styles.panel}><div className={styles.tableHeading}><div><h2>Dispositivos</h2><p className={styles.sub}>Como o público acessa o site</p></div>{onDetails&&<button className={styles.textButton} onClick={onDetails}>Detalhes<span className={styles.srOnly}> de dispositivos</span></button>}</div>
     <div className={styles.deviceChart}>
-    <div key={report.generatedAt} className={styles.donut} style={{"--segments":segments.length?`conic-gradient(${segments.join(",")})`:"#dbe9eb"} as React.CSSProperties}><div><strong>{focusedDevice?format(focusedDevice.value):<AnimatedNumber value={total}/>}</strong><span>{focusedDevice?display(focusedDevice.name):"visitas"}</span></div></div>
-    <div className={styles.legend}>{items.map((item,i)=><button type="button" key={item.name} aria-pressed={selectedDevice===item.name} onPointerEnter={()=>setHoveredDevice(item.name)} onPointerLeave={()=>setHoveredDevice(null)} onFocus={()=>setHoveredDevice(item.name)} onBlur={()=>setHoveredDevice(null)} onClick={()=>setSelectedDevice(previous=>previous===item.name?null:item.name)}><span><i style={{background:colors[i%colors.length]}}/>{display(item.name)}</span><strong><AnimatedNumber value={percentage(item.value,total)} formatter={formatPercent}/></strong></button>)}</div>
+    <div className={styles.donut}>
+      <svg key={report.generatedAt} viewBox="0 0 120 120" aria-hidden="true">
+        <g transform="rotate(-90 60 60)">
+          {total ? segments : <circle cx="60" cy="60" r="49" fill="none" stroke="#dbe9eb" strokeWidth="16"/>}
+        </g>
+      </svg>
+      <div>
+        <strong hidden={!!focusedDevice}><AnimatedNumber value={total}/></strong>
+        {focusedDevice && <strong key={focusedDevice.name}>{format(focusedDevice.value)}</strong>}
+        <span>{focusedDevice ? display(focusedDevice.name) : "visitas"}</span>
+      </div>
+    </div>
+    <div className={styles.legend}>
+      {items.map((item,i) => <button type="button" key={item.name}
+        aria-pressed={selectedDevice === item.name} data-active={focusedDevice?.name === item.name}
+        aria-label={`${display(item.name)}, ${format(item.value)} visitas, ${percentage(item.value,total)}%`}
+        onPointerEnter={event => { if (event.pointerType !== "touch") setHoveredDevice(item.name); }}
+        onPointerLeave={() => setHoveredDevice(null)}
+        onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setHoveredDevice(item.name); }}
+        onBlur={() => setHoveredDevice(null)} onClick={() => toggle(item.name)}>
+        <span><i style={{background:colors[i%colors.length]}}/>{display(item.name)}</span>
+        <strong><AnimatedNumber value={percentage(item.value,total)} formatter={formatPercent}/></strong>
+      </button>)}
+    </div>
     {!items.length&&<p className={styles.emptySmall}>Aguardando as primeiras visitas.</p>}
     </div>
   </section>;
@@ -147,15 +227,37 @@ function Journey({report}:{report:Report}) {
 }
 
 function DetailTable({title,subtitle,rows,kind,limit=6,onDetails}:{title:string;subtitle:string;rows:Row[];kind:"pages"|"sections"|"projects"|"actions";limit?:number;onDetails?:()=>void}) {
-  const [expanded,setExpanded]=useState(false);
+  const {ref, start, end, pager} = usePanelPages(rows.length, limit, Boolean(onDetails), title);
   const columns=kind==="projects"?["Projeto","Visitas","Aberturas","Exibições","Tempo ativo"]:kind==="pages"?["Página","Visualizações","Cliques","Tempo médio ativo","Rolagem máx."]:kind==="sections"?["Seção","Visitas","Cliques","Tempo ativo"]:["Interação","Cliques","Visitas"];
-  return <section className={styles.panel}><div className={styles.tableHeading}><div><h2>{title}</h2><p className={styles.sub}>{subtitle}</p></div>{onDetails?<button className={styles.textButton} onClick={onDetails}>Detalhes<span className={styles.srOnly}> de {title.toLowerCase()}</span></button>:rows.length>limit&&<button className={styles.textButton} onClick={()=>setExpanded(!expanded)}>{expanded?"Mostrar menos":"Ver todos"}</button>}</div>
-    {rows.length ? <div className={`${styles.tableScroll} ${onDetails?styles.overviewTable:""}`} tabIndex={0} aria-label={title}><table><thead><tr>{columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.slice(0,expanded?rows.length:limit).map(row=><tr key={row.name}><th scope="row" title={row.name}>{display(row.name)}{!onDetails&&kind==="pages"&&row.name!=="/"&&<small>{row.name}</small>}</th>{kind==="projects"?<><td>{format(row.visits)}</td><td>{format(row.opens)}</td><td>{format(row.impressions)}</td><td>{durations(row.activeMs)}</td></>:kind==="pages"?<><td>{format(row.views)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs/Math.max(1,row.views))}</td><td>{row.depth}%</td></>:kind==="sections"?<><td>{format(row.sessions)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs)}</td></>:<><td>{format(row.clicks)}</td><td>{format(row.sessions)}</td></>}</tr>)}</tbody></table></div>:<p className={styles.emptySmall}>Ainda não há dados para esta análise.</p>}
+  return <section className={styles.panel}><div className={styles.tableHeading}><div><h2>{title}</h2><p className={styles.sub}>{subtitle}</p></div>{onDetails?<button className={styles.textButton} onClick={onDetails}>Detalhes<span className={styles.srOnly}> de {title.toLowerCase()}</span></button>:pager}</div>
+    {rows.length ? <div ref={ref} className={`${styles.tableScroll} ${onDetails?styles.overviewTable:""}`} tabIndex={0} aria-label={title}><table><thead><tr>{columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.slice(start,end).map(row=><tr key={row.name}><th scope="row" title={row.name}>{display(row.name)}{!onDetails&&kind==="pages"&&row.name!=="/"&&<small>{row.name}</small>}</th>{kind==="projects"?<><td>{format(row.visits)}</td><td>{format(row.opens)}</td><td>{format(row.impressions)}</td><td>{durations(row.activeMs)}</td></>:kind==="pages"?<><td>{format(row.views)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs/Math.max(1,row.views))}</td><td>{row.depth}%</td></>:kind==="sections"?<><td>{format(row.sessions)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs)}</td></>:<><td>{format(row.clicks)}</td><td>{format(row.sessions)}</td></>}</tr>)}</tbody></table></div>:<p className={styles.emptySmall}>Ainda não há dados para esta análise.</p>}
   </section>;
 }
 function Hours({report}:{report:Report}) {
   const values=new Map(report.hours.map(x=>[Number(x.name),x.value])),max=Math.max(1,...report.hours.map(x=>x.value));
-  return <section className={styles.panel}><h2>Horários de acesso</h2><p className={styles.sub}>Visualizações por hora · horário de Brasília</p><div className={styles.hours}>{Array.from({length:24},(_,i)=><div key={i} title={`${i}h — ${format(values.get(i)||0)} visualizações`}><span key={report.generatedAt} style={{"--bar":`${(values.get(i)||0)/max*100}%`} as React.CSSProperties}/></div>)}</div><div className={styles.hourLabels}><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>23h</span></div></section>;
+  const [hour, setHour] = useState<number | null>(null);
+  return <section className={styles.panel}>
+    <div className={styles.tableHeading}>
+      <div><h2>Horários de acesso</h2><p className={styles.sub}>Visualizações por hora · horário de Brasília</p></div>
+      {hour !== null && <strong key={hour} className={styles.hourValue}>{hour}h · {format(values.get(hour) || 0)} visualizações</strong>}
+    </div>
+    <div className={styles.hours} onPointerLeave={() => setHour(null)} role="slider" tabIndex={0} aria-label="Visualizações por hora" aria-valuemin={0} aria-valuemax={23} aria-valuenow={hour ?? 0} aria-valuetext={`${hour ?? 0}h, ${format(values.get(hour ?? 0) || 0)} visualizações`}
+      onFocus={() => setHour(current => current ?? 0)} onBlur={() => setHour(null)}
+      onKeyDown={event => {
+        const current = hour ?? 0;
+        const next:Record<string, number> = {ArrowLeft:current-1, ArrowRight:current+1, ArrowDown:current-1, ArrowUp:current+1, Home:0, End:23};
+        if (Object.hasOwn(next, event.key)) {
+          event.preventDefault();
+          setHour(Math.max(0, Math.min(23, next[event.key])));
+        }
+      }}>
+      {Array.from({length:24}, (_,i) => <div key={i} data-active={hour === i}
+        onPointerEnter={() => setHour(i)} onPointerDown={() => setHour(i)}>
+        <span key={report.generatedAt} style={{"--bar":`${(values.get(i)||0)/max*100}%`,animationDelay:`${i*12}ms`} as React.CSSProperties}/>
+      </div>)}
+    </div>
+    <div className={styles.hourLabels}><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>23h</span></div>
+  </section>;
 }
 function exportReport(report:Report) {
   const escape=(value:string|number)=>`"${String(value).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')}"`;
@@ -226,12 +328,21 @@ export default function AnalyticsDashboard() {
     {label:"Engajamento",value:s.engagementRate,formatter:formatPercent,caption:"Visitas com interação",icon:"chart"}
   ]:[];
   return <div className={styles.app}>
-    <header className={styles.header}><div className={styles.brand}><Image src="/logo.png" alt="SYSNEY" width={42} height={42}/><span>SYSNEY<small>INTELIGÊNCIA COMERCIAL</small></span></div>{progress!==null&&<div className={styles.headerLoader}><LoadingNotice progress={progress} hasPrevious={Boolean(report)}/></div>}<a href="/admin"><Icon type="arrow"/> Administração</a></header>
+    <header className={styles.header}>
+      <div className={styles.brand}>
+        {progress === null
+          ? <Image src="/logo.png" alt="SYSNEY" width={42} height={42}/>
+          : <Image src={progress === 3 ? "/sysney-cisne.svg" : "/sysney-cisne-carregamento.svg"} alt="SYSNEY" width={42} height={42} unoptimized/>}
+        <span>SYSNEY<small>INTELIGÊNCIA COMERCIAL</small></span>
+      </div>
+      {progress !== null && <LoadingNotice progress={progress}/>}
+      <a href="/admin"><Icon type="arrow"/> Administração</a>
+    </header>
     <main className={styles.main}>
       <div className={styles.intro}><div><h1>Audiência do site</h1><p>Visitas, projetos e interesse comercial.</p></div><div className={styles.headerActions}><button className={loading?styles.refreshBusy:undefined} onClick={()=>setRefresh(n=>n+1)} disabled={loading}><Icon type="refresh"/> {loading?"Atualizando":"Atualizar"}</button><button className={styles.primary} disabled={!report||loading} onClick={()=>report&&exportReport(report)}><Icon type="download"/> Exportar CSV</button></div></div>
       <div className={styles.filterBar}><div className={styles.period} aria-label="Período">{[[1,"Hoje"],[7,"7 dias"],[30,"30 dias"],[90,"90 dias"]].map(([value,label])=><button key={value} aria-pressed={days===value} onClick={()=>setDays(Number(value))}>{label}</button>)}</div>
         <div className={styles.selects}><label><span>Página</span><select aria-label="Página" value={page} onChange={e=>setPage(e.target.value)}><option value="">Todas as páginas</option>{report?.options.pages.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label><label><span>Origem</span><select aria-label="Origem" value={source} onChange={e=>setSource(e.target.value)}><option value="">Todas as origens</option>{report?.options.sources.map(x=><option key={x}>{x}</option>)}</select></label><label><span>Dispositivo</span><select aria-label="Dispositivo" value={device} onChange={e=>setDevice(e.target.value)}><option value="">Todos</option>{report?.options.devices.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label></div></div>
-      <div className={styles.status} aria-live="polite">{report?.preview&&<span className={styles.preview}>Prévia local · dados de teste</span>}<span>{report? `${dayLabel(report.period.start)} a ${dayLabel(report.period.end)} · horário de Brasília`:"Preparando a primeira consulta"}</span>{report?.truncated&&<span>Limite de registros atingido. Reduza o período.</span>}{s?.sessions===0&&!loading&&<span className={styles.emptyStatus}><Icon type="chart"/> Sem visitas neste recorte. As métricas aparecem quando novas visitas são registradas.</span>}</div>
+      {!error && <div className={styles.status} aria-live="polite">{report?.preview&&<span className={styles.preview}>Prévia local · dados de teste</span>}<span>{report? `${dayLabel(report.period.start)} a ${dayLabel(report.period.end)} · horário de Brasília`:"Preparando a primeira consulta"}</span>{report?.truncated&&<span>Limite de registros atingido. Reduza o período.</span>}{s?.sessions===0&&!loading&&<span className={styles.emptyStatus}><Icon type="chart"/> Sem visitas neste recorte. As métricas aparecem quando novas visitas são registradas.</span>}</div>}
       {error&&<div role="alert" className={styles.error}><p>{error}</p><button onClick={()=>setRefresh(n=>n+1)}>Tentar novamente</button></div>}
       {!report&&loading&&<div aria-label="Carregando métricas" className={styles.skeletonContent}><div className={styles.skeletonGrid}>{Array.from({length:6},(_,i)=><div key={i} className={styles.skeleton}/>)}</div><div className={styles.heroGrid}>{Array.from({length:3},(_,i)=><div key={i} className={`${styles.skeleton} ${styles.chartSkeleton}`}/>)}</div></div>}
       {report&&s&&<MotionRevision.Provider value={report.generatedAt}><div className={styles.content} aria-busy={loading}>
@@ -239,7 +350,7 @@ export default function AnalyticsDashboard() {
         <nav id="analytics-reports" className={styles.reportNav} aria-label="Relatórios de audiência">
           {reportViews.map(item=><button id={`analytics-view-${item.id}`} key={item.id} aria-pressed={view===item.id} aria-controls="analytics-report-content" onClick={()=>setView(item.id)}><Icon type={item.icon}/>{item.label}</button>)}
         </nav>
-        <div id="analytics-report-content" className={styles.reportContent} aria-label={reportViews.find(item=>item.id===view)?.label}>
+        <div id="analytics-report-content" className={styles.reportContent} data-view={view} key={view} aria-label={reportViews.find(item=>item.id===view)?.label}>
           {view==="overview"&&<>
             <div className={styles.heroGrid}>
               <Trend report={report}/>
@@ -268,8 +379,8 @@ export default function AnalyticsDashboard() {
           </>}
           {view==="technology"&&<>
             <div className={styles.two}><Devices report={report}/><Hours report={report}/></div>
-            <div className={styles.three}><Ranking title="Área útil" subtitle="Resolução disponível ao site" items={report.viewports}/><Ranking title="Navegadores" items={report.browsers} total={s.sessions}/><Ranking title="Sistemas operacionais" items={report.os} total={s.sessions}/></div>
-            <div className={styles.two}><Ranking title="Resolução total de tela" items={report.screens}/><Ranking title="Idiomas das páginas" items={report.languages}/></div>
+            <div className={styles.deviceRanks}><Ranking title="Área útil" subtitle="Resolução disponível ao site" items={report.viewports}/><Ranking title="Navegadores" items={report.browsers} total={s.sessions}/><Ranking title="Sistemas operacionais" items={report.os} total={s.sessions}/>
+            <Ranking title="Resolução total de tela" items={report.screens}/><Ranking title="Idiomas das páginas" items={report.languages}/></div>
           </>}
         </div>
         <footer className={styles.footer}>Medição por identificadores aleatórios de navegador e sessão. Tempo ativo considera interação recente e aba visível. Atualizado às {new Date(report.generatedAt).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"})}.</footer>
