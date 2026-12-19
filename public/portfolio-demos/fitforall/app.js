@@ -110,5 +110,5 @@ dialog.addEventListener('keydown',e=>{
  if(e.key==='Escape'){e.preventDefault();dialog.close()}
 })
 
-import {initLooks} from './look.js?v=17'
+import {initLooks} from './look.js?v=18'
 const fitting=initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,save,cart})

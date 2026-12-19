@@ -159,3 +159,7 @@
  .zoomed #model canvas{transition:scale .32s ease,opacity .25s}
 }
 @media(prefers-reduced-motion:reduce){#model canvas{transition:none}}
+
+#model{touch-action:pan-y}
+.mirror.pinching #model canvas{transition:none}
+@media(any-pointer:coarse){.board:has(#model:not([hidden])) .legend::before{content:"Amplie com dois dedos. ";font-weight:600}}

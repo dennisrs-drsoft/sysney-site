@@ -7,7 +7,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   ['Areia',[8,'Lilás'],[7,'Lilás']],
   ['Treino',[15,'Preto'],[53,'Marrom']]
  ]
- const featured=[['Quadra',[9,'Rosa'],[31,'Azul Claro']],['Areia',[11,'Branco'],[32,'Bordô']],['Treino',[25,'Preto'],[51,'Marrom']],['Vestidos',[4,'Azul Marinho']]]
+ const featured=[['Quadra',[11,'Branco'],[31,'Azul Claro']],['Areia',[9,'Rosa'],[7,'Branco']],['Treino',[15,'Preto'],[0,'Vinho']],['Vestidos',[4,'Azul Marinho']]]
  let ai=true,sets=featured
  const match=id=>pieces.find(x=>x.id===id)
  const label=i=>outfit.length===1?'Vestido':labels[i]
@@ -173,6 +173,9 @@ function installZoom(frame){
  }
  function setZoom(on){
   stop()
+  pinch=null
+  frame.classList.remove('pinching')
+  frame.style.removeProperty('--look-scale')
   active=on
   frame.classList.toggle('zoomed',on)
   button.setAttribute('aria-pressed',String(on))
@@ -183,7 +186,7 @@ function installZoom(frame){
   if(on)measure()
  }
  area.addEventListener('pointerdown',e=>{
-  if(!active||drag||e.button!==0||!e.isPrimary)return
+  if(!active||pinch||drag||e.button!==0||!e.isPrimary)return
   area.setPointerCapture(e.pointerId)
   drag={id:e.pointerId,left:e.clientX-x,top:e.clientY-y}
   area.classList.add('dragging')
@@ -195,7 +198,54 @@ function installZoom(frame){
   move(e.clientX-drag.left,e.clientY-drag.top)
  })
  for(const type of ['pointerup','pointercancel','lostpointercapture'])area.addEventListener(type,stop)
- window.addEventListener('blur',()=>stop())
+ // A pinch from the full view is temporary. The button keeps a zoomed view open.
+ let pinch=null
+ function pair(touches){
+  const [a,b]=touches,r=area.getBoundingClientRect()
+  return {
+   cx:(a.clientX+b.clientX)/2-r.left-r.width*.5,
+   cy:(a.clientY+b.clientY)/2-r.top-r.height*.37,
+   distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
+  }
+ }
+ function begin(e){
+  if(e.touches.length!==2||!area.classList.contains('ready'))return
+  if(e.cancelable)e.preventDefault()
+  stop()
+  const {cx,cy,distance}=pair(e.touches)
+  const scale=parseFloat(getComputedStyle(canvas).scale)||1
+  const pinned=pinch?.pinned??active
+  if(!active)setZoom(true)
+  pinch={cx:cx-x,cy:cy-y,distance,scale,pinned}
+  hint.hidden=true
+  frame.classList.add('pinching')
+  frame.style.setProperty('--look-scale',String(scale))
+  measure()
+ }
+ function updatePinch(e){
+  if(!pinch)return
+  if(e.cancelable)e.preventDefault()
+  if(e.touches.length!==2)return
+  const {cx,cy,distance}=pair(e.touches)
+  const scale=Math.max(1,Math.min(4,pinch.scale*distance/pinch.distance))
+  frame.style.setProperty('--look-scale',String(scale))
+  measure()
+  move(cx-pinch.cx*scale/pinch.scale,cy-pinch.cy*scale/pinch.scale)
+ }
+ function finishPinch(e){
+  if(!pinch)return
+  if(e?.touches.length===2)return begin(e)
+  if(e?.touches.length>2)return
+  const keep=pinch.pinned&&parseFloat(frame.style.getPropertyValue('--look-scale'))>1.04
+  pinch=null
+  frame.classList.remove('pinching')
+  if(!keep)setZoom(false)
+ }
+ area.addEventListener('touchstart',begin,{passive:false})
+ area.addEventListener('touchmove',updatePinch,{passive:false})
+ area.addEventListener('touchend',finishPinch)
+ area.addEventListener('touchcancel',()=>setZoom(false))
+ window.addEventListener('blur',()=>{stop();finishPinch()})
  new ResizeObserver(measure).observe(area)
  button.addEventListener('keydown',e=>{
   if(!active)return
