@@ -55,9 +55,15 @@ function Beacon() {
         <stop stopColor="white"/><stop offset=".54" stopColor="#bcf9ff"/><stop offset="1" stopColor="#4bbada"/>
       </linearGradient>
       <linearGradient id="fade" x2="0" y2="1">
-        <stop stopColor="white" stopOpacity=".42"/><stop offset=".36" stopColor="white" stopOpacity="0"/>
+        <stop stopColor="white" stopOpacity=".57"/>
+        <stop offset=".60" stopColor="white" stopOpacity=".31"/>
+        <stop offset="1" stopColor="white" stopOpacity="0"/>
       </linearGradient>
-      <mask id="reflection"><path fill="url(#fade)" d="M0 302H800V544H0Z"/></mask>
+      <mask id="reflection"><path fill="url(#fade)" d="M0 302H800V402H0Z"/></mask>
+      <filter id="water-ripple" colorInterpolationFilters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency=".012 .12" numOctaves="2" result="waves"/>
+        <feDisplacementMap in="SourceGraphic" in2="waves" scale="10" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
       <path id="four" fill="url(#ice)" fillRule="evenodd" d="M158 57h52v156h33v34h-33v48h-41v-48H41v-33Zm11 48-83 108h83Z"/>
       <g id="digits">
         <use href="#four"/><use href="#four" x="516"/>
@@ -67,19 +73,25 @@ function Beacon() {
       </g>
     </defs>
     <use href="#digits"/>
-    <g mask="url(#reflection)">
-      <use href="#digits" transform="translate(0 491) scale(1 -.63)"/>
-    </g>
     <g className={styles.orbit}>
       <circle cx="400" cy="175" r="127" stroke="#d2ffff" strokeWidth="3" strokeDasharray="56 742" strokeLinecap="round" fill="none"/>
       <circle cx="527" cy="175" r="4" fill="white"/>
     </g>
-    {/* The two parts of the SYSNEY mark share the same wing joint. */}
+    {/* Slight optical offset to balance the neck on the right. */}
     <g className={styles.swan}>
-      <g transform="translate(245 69) scale(.34)" fill="url(#feather)">
+      <g id="lake-swan" transform="translate(238.85 74.76) scale(.34)" fill="url(#feather)">
         <path fillRule="evenodd" d="M618 33C600 35 577 62 549 59C455 43 448 151 491 218C522 271 603 330 605 401C609 460 552 497 509 500L514 474Q436 500 362 486C419 589 656 590 669 418C678 305 514 228 516 164C517 137 542 136 567 113Q613 69 620 38Z M527 90a10 10 0 1 0 20 0a10 10 0 1 0-20 0"/>
         <g className={styles.wing}>
           <path d="M514 500C582 453 572 386 481 333L247 205Q240 258 298 284L470 369Q526 397 528 429Q508 407 474 393L267 296Q260 344 317 365L473 426Q491 433 491 442L299 391Q306 449 387 454L519 469Q496 493 436 496L506 506Z"/>
+        </g>
+      </g>
+    </g>
+    {/* Mirror about the waterline at y=302, foreshortened by perspective. */}
+    <g mask="url(#reflection)">
+      <g transform="translate(0 302) scale(1 -.42) translate(0 -302)">
+        <use href="#digits" opacity=".72"/>
+        <g filter="url(#water-ripple)">
+          <use href="#lake-swan"/>
         </g>
       </g>
     </g>
