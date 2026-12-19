@@ -39,7 +39,7 @@ function matchTiles(previous: Slot[], next: Slot[]) {
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function assemble(root: HTMLElement, previous: Slot[]) {
+function assemble(root: HTMLElement, previous: Slot[], direction: number) {
   const cards = panels(root);
   const next = measure(root);
   const origins = matchTiles(previous, next);
@@ -55,9 +55,9 @@ function assemble(root: HTMLElement, previous: Slot[]) {
     const origin = origins[i] ?? { x:0, y:0, w:bounds.width, h:bounds.height };
     // On stacked screens limit travel to the visible part of the report.
     const inset = origins[i] ? .015 : 0;
-    const sx = compact ? .96 : (1 - 2 * inset) * origin.w / tile.w;
-    const sy = compact ? .88 : (1 - 2 * inset) * origin.h / tile.h;
-    const dx = compact ? tile.w * .02 : origin.x + inset * origin.w - tile.x;
+    const sx = compact ? (direction ? 1 : .96) : (1 - 2 * inset) * origin.w / tile.w;
+    const sy = compact ? (direction ? 1 : .88) : (1 - 2 * inset) * origin.h / tile.h;
+    const dx = compact ? (direction ? direction * Math.min(120, tile.w * .28) : tile.w * .02) : origin.x + inset * origin.w - tile.x;
     const dy = compact ? Math.max(-34, Math.min(34, origin.y - tile.y)) : origin.y + inset * origin.h - tile.y;
     animations.push(card.animate([
       { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`, opacity: origins[i] ? .74 : .25 },
@@ -97,6 +97,7 @@ export function useReportMotion<T extends string>(initial: T, ready: boolean) {
   const reportRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const previous = useRef<Slot[]>([]);
+  const direction = useRef(0);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -119,18 +120,22 @@ export function useReportMotion<T extends string>(initial: T, ready: boolean) {
     const root = reportRef.current;
     if (!root || target === current) return;
     previous.current = measure(root);
+    direction.current = compact && current.tab === target.tab ? Math.sign(target.index-current.index) : 0;
+    if (direction.current) root.style.setProperty("--leave-x", -36*direction.current+"px");
     root.dataset.leaving = "true";
     const timer = window.setTimeout(() => render(target), 145);
     return () => {
       window.clearTimeout(timer);
+      root.style.removeProperty("--leave-x");
       delete root.dataset.leaving;
     };
-  }, [target, current]);
+  }, [target, current, compact]);
 
   useLayoutEffect(() => {
     const root = reportRef.current;
     if (!root || !ready || reduced()) return;
-    const stop = assemble(root, previous.current);
+    const stop = assemble(root, previous.current, direction.current);
+    direction.current = 0;
     previous.current = [];
     return stop;
   }, [current, ready, compact]);

@@ -316,7 +316,8 @@
 .themeToggle svg{width:18px;height:18px;transition:transform .35s}
 .themeToggle:hover{background:#e0f1f3}
 .themeToggle:hover svg{transform:rotate(25deg)}
-.reportNav{isolation:isolate}
+.reportNav{isolation:isolate;overflow:clip}
+.reportNav button:focus-visible{outline-offset:-2px}
 .reportNav::before{content:"";position:absolute;top:0;left:0;z-index:-1;border-radius:6px;
   background:var(--tab-surface);box-shadow:inset 0 0 0 1px var(--tab-outline),0 2px 7px #153d4b0b;
   width:var(--tab-w,0px);height:var(--tab-h,0px);transform:translate(var(--tab-x,0px),var(--tab-y,0px));
@@ -442,7 +443,7 @@
   .cardNav button:last-child svg{transform:rotate(180deg)}
   .cardNav svg{width:19px}
   .filterToggle{font-size:12px;font-weight:700;padding:7px}
-  .reportNav{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  .reportNav{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
   .reportNav button,.reportNav button:first-child{grid-column:auto;justify-content:center;white-space:nowrap}
   .intro h1{font-size:24px}
   .footer{font-size:10px}
@@ -544,5 +545,100 @@
   .reportContent .donut{width:min(26vw,20dvh)}
 }
 @media(prefers-reduced-motion:no-preference){
-  .reportContent[data-leaving] section{transform-origin:center;transform:scale(.97);transition:transform .145s ease-in,opacity .14s}
+  .reportContent[data-leaving] section{transform-origin:center;transform:translateX(var(--leave-x,0px)) scale(.97);transition:transform .145s ease-in,opacity .14s}
+}
+
+/* Visit list and its route share the existing report area. */
+.app[data-report=history]{--light-x:72%;--light-y:52%}
+.reportContent[data-view=history]{grid-template-rows:minmax(0,1fr)}
+.history{
+  display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:10px;
+  min-width:0;min-height:0;font-variant-numeric:tabular-nums;
+  --rule:var(--hairline,#d4e5e6);--hilite:var(--accent,#0b6870);
+}
+.history .panel{display:flex;flex-direction:column;min-height:0}
+.history .tableHeading{align-items:center;margin-bottom:5px;flex:none}
+.visitList,.steps{--row-size:56px;flex:1;min-height:0}
+.visitRow,.step{
+  display:grid;align-items:center;width:100%;height:var(--row-size);
+  gap:14px;text-align:left;line-height:1.35;border-bottom:1px solid var(--rule)
+}
+.visitRow{
+  grid-template-columns:78px minmax(0,1fr) auto 18px;cursor:pointer;
+  padding:0 12px;border-radius:6px;transition:background .18s,box-shadow .18s
+}
+.visitRow:hover,.visitRow:focus-visible{background:#32b5c313}
+.visitRow[aria-pressed=true]{background:linear-gradient(100deg,#21c3bc24,#3b91ce14);box-shadow:inset 3px 0 var(--hilite)}
+.visitRow svg{width:17px;transform:rotate(180deg);color:var(--hilite)}
+.history strong,.history small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.history strong{font-size:13px;font-weight:730}
+.history small,.visitMeta span,.hint{color:var(--dim,#496671);font-size:11.5px;font-weight:500}
+.history small{margin-top:2px}
+.visitRow span,.step div{min-width:0}
+.visitRow span:last-of-type,.step div:last-child{text-align:right}
+.visitRow[aria-pressed=true] span:nth-child(2) strong,.step[data-match=true] strong{color:var(--hilite)}
+.visitMeta{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 14px;padding:9px 0 12px;border-bottom:1px solid var(--rule)}
+.visitMeta strong{color:var(--hilite);font-size:15px}
+.visitMeta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.visitMeta span:last-child{width:100%;color:var(--copy,#294e5d)}
+.step{grid-template-columns:28px minmax(0,1fr) auto;gap:10px}
+.step div:last-child strong{font-size:12px}
+.stop{display:grid;place-items:center;position:relative;font-size:11px;font-weight:750;background:#26b8c519;
+  color:var(--hilite);border:1px solid #26b8c566;border-radius:50%;width:26px;height:26px}
+.step:not(:last-child) .stop::after{content:"";position:absolute;top:100%;height:calc(var(--row-size) - 25px);border-left:1px solid #26b8c566}
+.backVisits{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--hilite);font-weight:750;cursor:pointer;min-height:32px}
+.backVisits svg{width:18px}
+.history .pager button{height:30px;width:32px}
+@media(prefers-reduced-motion:no-preference){
+  .history .step,.history .visitRow{animation:rowIn .28s backwards}
+}
+@media(min-width:1181px) and (max-height:735px){
+  .visitList,.steps{--row-size:44px}
+  .visitMeta{padding:2px 0 5px;gap:1px 8px}
+}
+@media(max-width:1180px){
+  .reportNav button{min-width:0;padding-inline:1px}
+  .reportNav button span{display:none}
+  .reportNav button .shortLabel{display:inline}
+  .content:has(.history){grid-template-rows:auto auto minmax(185px,1fr) auto}
+  .history{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .history .panel{grid-area:1/1}
+  .history[data-detail=true] .visits{visibility:hidden;pointer-events:none}
+  .history .pager button{height:34px;width:36px}
+  .reportContent:not([data-view=history]){touch-action:pan-y pinch-zoom;user-select:none}
+  .reportContent:has(.scrubber){touch-action:auto}
+  .reportContent :is(.graph,.chartHeading,.chartNumber){touch-action:pan-y pinch-zoom}
+}
+@media(max-width:560px){
+  .visitRow{grid-template-columns:57px minmax(0,1fr) auto 14px;gap:7px;padding:0 4px}
+  .visitMeta{display:grid;grid-template-columns:minmax(0,1fr);padding:3px 0 9px}
+  .visitRow strong,.step strong{font-size:12px}
+  .history small{font-size:11px}
+  .history .tableHeading{gap:4px}
+  .history .tableHeading h2{font-size:15px}
+  .hint{font-size:10px}
+  .history .pager{gap:3px}
+}
+@media(max-width:1180px) and (max-height:740px){
+  .visitList,.steps{--row-size:46px}
+  .visitMeta{gap:1px 8px;padding:0 0 4px}
+  .visitMeta strong{font-size:13px}
+  .history .tableHeading{margin-bottom:2px}
+}
+@media(max-width:355px){
+  .reportNav button{font-size:9px}
+  .history .tableHeading h2{font-size:13px}
+  .cardNav .hint{display:none}
+}
+
+@media(max-width:355px){
+  .headerActions{display:grid;grid-template-columns:minmax(0,1fr) 37px 37px;gap:4px}
+  .headerActions .visitPreference{padding:0;gap:6px;font-size:11px}
+  .headerActions .visitPreference small{font-size:10px}
+  .headerActions button:not(.visitPreference){min-width:0;padding-inline:0}
+  .status{font-size:9px;letter-spacing:-.01em}
+  .kpi>div{font-size:9px;white-space:nowrap}
+  .filterBar{padding-inline:3px;gap:3px}
+  .filterBar .period button,.filterBar .filterToggle{font-size:10px}
+  .tableScroll thead{font-size:9px}
 }

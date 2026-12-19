@@ -51,3 +51,42 @@ test("uses Brazilian calendar boundaries",()=>{
   assert.equal(dateKey(before),"2026-12-18");
   assert.deepEqual(periodBounds(7,before),{days:7,start:"2026-12-12",end:"2026-12-18"});
 });
+
+test("visit history groups batches, preserves repeat views and orders journeys without identifiers",()=>{
+  const now=Date.now(),day=dateKey(now),period=periodBounds(7,now);
+  const second=randomUUID(),other=randomUUID();
+  const records=[
+    {batch:batch([{type:"time",ms:5200,activeMs:3600},{type:"section",key:"Projetos",ms:5200,activeMs:3600}]),time:now-4000,day},
+    {batch:batch([{type:"view"},{type:"click",key:"Obra"}],{path:"/portfolio/russ",pageId:second}),time:now-5000,day},
+    {batch:batch([{type:"view"}],{source:"Google"}),time:now-7000,day},
+    {batch:batch([{type:"view"}],{pageId:randomUUID()}),time:now-2000,day},
+    {batch:batch([{type:"view"}],{session:other,pageId:randomUUID(),device:"desktop"}),time:now-1000,day}
+  ];
+  const {visits}=summarizeAnalytics(records,period);
+  assert.equal(visits.total,2);
+  assert.equal(visits.items[0].device,"desktop");
+  const trip=visits.items[1];
+  assert.equal(trip.source,"Google");
+  assert.equal(trip.clicks,1);
+  assert.equal(trip.activeMs,3600);
+  assert.equal(trip.pages[0].visibleMs,5200);
+  assert.equal(trip.pages[1].clicks,1);
+  assert.deepEqual(trip.pages.map(p=>p.path),["/criacao-de-sites","/portfolio/russ","/criacao-de-sites"]);
+  for(const id of [session,visitor,other,pageId,second])assert.ok(!JSON.stringify(visits).includes(id));
+  const filtered=summarizeAnalytics(records,period,{page:"/portfolio/russ"});
+  assert.deepEqual(filtered.visits.items,[trip]);
+  assert.equal(filtered.summary.pageviews,1);
+  assert.equal(summarizeAnalytics(records,period,{device:"tablet"}).visits.total,0);
+});
+
+test("history pagination is stable across new arrivals and tied timestamps",()=>{
+  const now=Date.now(),day=dateKey(now),period=periodBounds(1,now);
+  const records=Array.from({length:102},(_,i)=>({
+    batch:batch([{type:"view"}],{session:randomUUID(),source:"Canal "+i}),time:i===101?now:now-2000,day
+  }));
+  const a=summarizeAnalytics(records,period,{},false,{offset:0,until:now-1}).visits;
+  const b=summarizeAnalytics(records.reverse(),period,{},false,{offset:100,until:now-1}).visits;
+  assert.equal(a.total,101);
+  assert.equal(b.items.length,1);
+  assert.equal(new Set([...a.items,...b.items].map(v=>v.source)).size,101);
+});

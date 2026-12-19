@@ -66,13 +66,64 @@ function row(entry){return {name:entry.name,sessions:entry.sessions.size,views:e
 function ranked(map,field,max=30){return [...map.values()].map(row).sort((a,b)=>b[field]-a[field]||a.name.localeCompare(b.name,"pt-BR")).slice(0,max);}
 function counts(map,max=30){return [...map].map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name,"pt-BR")).slice(0,max);}
 
-export function summarizeAnalytics(records,period,filters={},truncated=false) {
+// Keep later batches of the history on the same snapshot as the first page.
+export function historyQuery(search, now = Date.now()) {
+  const offset = Number(search.get("historyOffset"));
+  const until = Number(search.get("historyUntil"));
+  return {
+    offset: Number.isSafeInteger(offset) && offset > 0 ? Math.min(offset, 50000) : 0,
+    until: Number.isSafeInteger(until) && until >= now - 3600000 && until > 0 && until <= now ? until : now,
+  };
+}
+
+// Filters select visits. Preserve their full route in the period, including the
+// pages before and after a match. Internal keys never leave the server.
+function visitHistory(records, sessions, {offset, until}) {
+  const visits = new Map();
+  for (const {batch, time} of records) {
+    if (!batch || time > until || !sessions.has(batch.session)) continue;
+    let visit = visits.get(batch.session);
+    if (!visit) {
+      visit = {first:time, source:batch.source, device:batch.device, browser:batch.browser,
+        os:batch.os, activeMs:0, visibleMs:0, clicks:0, pages:new Map()};
+      visits.set(batch.session, visit);
+    }
+    if (time < visit.first) {
+      Object.assign(visit, {first:time, source:batch.source, device:batch.device,
+        browser:batch.browser, os:batch.os});
+    }
+    let page = visit.pages.get(batch.pageId);
+    if (!page) {
+      page = {path:batch.path, first:time, activeMs:0, visibleMs:0, clicks:0};
+      visit.pages.set(batch.pageId, page);
+    }
+    page.first = Math.min(page.first, time);
+    for (const event of batch.events) {
+      if (event.type === "time") {
+        page.activeMs += event.activeMs;
+        page.visibleMs += event.ms;
+        visit.activeMs += event.activeMs;
+        visit.visibleMs += event.ms;
+      } else if (event.type === "click") {
+        page.clicks++;
+        visit.clicks++;
+      }
+    }
+  }
+  const ordered = [...visits].sort(([a,x],[b,y]) => y.first - x.first || a.localeCompare(b));
+  const items = ordered.slice(offset, offset + 100).map(([,visit]) => ({
+    ...visit, pages:[...visit.pages.values()].sort((a,b) => a.first - b.first)
+  }));
+  return {items, total:ordered.length, offset, until};
+}
+
+export function summarizeAnalytics(records,period,filters={},truncated=false,history={offset:0,until:Date.now()}) {
   const sessions=new Map(),visitors=new Map(),pages=new Map(),sections=new Map(),actions=new Map(),projects=new Map(),days=new Map(),contacts=new Set(),leads=new Set(),projectSessions=new Set();
   const devices=new Map(),sources=new Map(),viewports=new Map(),screens=new Map(),browser=new Map(),os=new Map(),campaigns=new Map(),mediums=new Map(),referrers=new Map(),landing=new Map(),hours=new Map(),languages=new Map();
   const options={pages:new Set(),sources:new Set(),devices:new Set()};
   let clicks=0,visibleMs=0,activeMs=0,submits=0,projectOpens=0;
   for(const record of records){
-    const b=record.batch;if(!b)continue;
+    const b=record.batch;if(!b || record.time > history.until)continue;
     options.pages.add(b.path);options.sources.add(b.source);options.devices.add(b.device);
     if((filters.page&&filters.page!==b.path)||(filters.source&&filters.source!==b.source)||(filters.device&&filters.device!==b.device))continue;
     const s=bucket(sessions,b.session), p=bucket(pages,b.path), day=bucket(days,record.day);
@@ -115,10 +166,11 @@ export function summarizeAnalytics(records,period,filters={},truncated=false) {
   const pageviews=[...sessions.values()].reduce((n,s)=>n+s.views.size,0);
   const engaged=[...sessions.values()].filter(s=>s.activeMs>=10000||s.views.size>=2||s.clicks>0).length;
   const returning=[...visitors.values()].filter(visits=>visits.size>1).length;
+  const visits = visitHistory(records, sessions, history);
   const timeline=[];
   for(let d=new Date(`${period.start}T12:00:00Z`);d.toISOString().slice(0,10)<=period.end;d.setUTCDate(d.getUTCDate()+1)){
     const date=d.toISOString().slice(0,10);timeline.push(row(days.get(date)||bucket(days,date)));
   }
-  return {period,filters,truncated,generatedAt:new Date().toISOString(),summary:{sessions:sessions.size,visitors:visitors.size,pageviews,clicks,visibleMs,activeMs,avgSessionMs:sessions.size?Math.round(activeMs/sessions.size):0,engagementRate:sessions.size?Math.round(engaged/sessions.size*100):0,returning,projectOpens,projectSessions:projectSessions.size,contacts:contacts.size,submits,leads:leads.size},
+  return {period,filters,truncated,visits,generatedAt:new Date().toISOString(),summary:{sessions:sessions.size,visitors:visitors.size,pageviews,clicks,visibleMs,activeMs,avgSessionMs:sessions.size?Math.round(activeMs/sessions.size):0,engagementRate:sessions.size?Math.round(engaged/sessions.size*100):0,returning,projectOpens,projectSessions:projectSessions.size,contacts:contacts.size,submits,leads:leads.size},
     timeline,pages:ranked(pages,"views"),sections:ranked(sections,"activeMs"),actions:ranked(actions,"clicks"),projects:ranked(projects,"opens",50).sort((a,b)=>b.visits-a.visits||b.opens-a.opens||b.impressions-a.impressions),sources:counts(sources),devices:counts(devices),viewports:counts(viewports),screens:counts(screens),browsers:counts(browser),os:counts(os),campaigns:counts(campaigns),mediums:counts(mediums),referrers:counts(referrers),landing:counts(landing),hours:counts(hours,24).sort((a,b)=>a.name.localeCompare(b.name)),languages:counts(languages),options:Object.fromEntries(Object.entries(options).map(([k,v])=>[k,[...v].sort()]))};
 }

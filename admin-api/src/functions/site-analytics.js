@@ -1,7 +1,7 @@
 import { app } from "@azure/functions";
 import { TableClient } from "@azure/data-tables";
 import { DefaultAzureCredential } from "@azure/identity";
-import { dateKey, periodBounds, summarizeAnalytics, validateBatch } from "../services/site-analytics-model.mjs";
+import { dateKey, historyQuery, periodBounds, summarizeAnalytics, validateBatch } from "../services/site-analytics-model.mjs";
 import { lerCorpoLimitado, ErroRequisicao, headersPrivados } from "../services/seguranca-http.mjs";
 
 const origins = new Set(["https://www.sysney.com", "https://sysney.com", "https://lively-ocean-0b7f9dd10.7.azurestaticapps.net"]);
@@ -51,13 +51,13 @@ app.http("site-analytics-collect",{methods:["POST"],authLevel:"function",route:"
 app.http("site-analytics-report",{methods:["GET"],authLevel:"function",route:"site-analytics/relatorio",handler:async request=>{
   if(!authorized(request))return response(401,{erro:"Não autorizado."});
   try{
-    const query=new URL(request.url).searchParams,period=periodBounds(query.get("days"));
+    const query=new URL(request.url).searchParams,history=historyQuery(query),period=periodBounds(query.get("days"),history.until);
     const filters={page:query.get("page")||"",source:query.get("source")||"",device:query.get("device")||""};
     const client=await table(),records=[];let truncated=false;
     for await(const item of client.listEntities({queryOptions:{filter:`PartitionKey ge 'd${period.start}' and PartitionKey le 'd${period.end}'`,select:["partitionKey","time","batch"]}})){
       if(records.length>=50000){truncated=true;break;}
       try{const batch=validateBatch(JSON.parse(item.batch));if(batch)records.push({batch,day:item.partitionKey.slice(1),time:item.time});}catch{/* Ignore an individual corrupt record. */}
     }
-    return response(200,summarizeAnalytics(records,period,filters,truncated));
+    return response(200,summarizeAnalytics(records,period,filters,truncated,history));
   }catch{return response(503,{erro:"Não foi possível consultar as métricas."});}
 }});

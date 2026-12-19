@@ -8,6 +8,8 @@ import styles from "./analytics.module.css";
 type Rank = { name: string; value: number };
 type Row = { name: string; sessions: number; views: number; clicks: number; visibleMs: number; activeMs: number; opens: number; impressions: number; visits: number; depth: number };
 type Report = {
+  visits?: HistoryBatch;
+  filters: {page:string; source:string; device:string};
   preview?: boolean; truncated: boolean; generatedAt: string; period: { days: number; start: string; end: string };
   summary: { sessions: number; visitors: number; pageviews: number; clicks: number; visibleMs: number; activeMs: number; avgSessionMs: number; engagementRate: number; returning: number; projectOpens: number; projectSessions: number; contacts: number; submits: number; leads: number };
   timeline: Row[]; pages: Row[]; sections: Row[]; actions: Row[]; projects: Row[];
@@ -33,7 +35,7 @@ function display(name: string): string {
   return name;
 }
 function Icon({ type }: { type: string }) {
-  const paths: Record<string, string> = { moon: "M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z", sun:"M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4", users: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m15-13a3 3 0 1 1-6 0M8 11a4 4 0 1 0 0-8m12 18v-2a4 4 0 0 0-3-4", pages: "M4 5h16v14H4zM4 9h16M7 7h.01", click: "m5 4 14 9-7 1-3 7zM17 3l2 2", clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v5l3 2", chart: "M3 5v16h18M7 16l4-4 4 2 5-7", target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5", refresh: "M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7", arrow: "M19 12H5m6-6-6 6 6 6", check:"m5 12 4 4L19 6" };
+  const paths: Record<string, string> = { history:"M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l4 2", moon: "M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z", sun:"M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4", users: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m15-13a3 3 0 1 1-6 0M8 11a4 4 0 1 0 0-8m12 18v-2a4 4 0 0 0-3-4", pages: "M4 5h16v14H4zM4 9h16M7 7h.01", click: "m5 4 14 9-7 1-3 7zM17 3l2 2", clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v5l3 2", chart: "M3 5v16h18M7 16l4-4 4 2 5-7", target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5", refresh: "M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7", arrow: "M19 12H5m6-6-6 6 6 6", check:"m5 12 4 4L19 6" };
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[type] || paths.chart}/></svg>;
 }
 
@@ -170,6 +172,127 @@ function usePanelPages(count: number, limit: number, overview: boolean, title: s
   return { ref, start, end: start + capacity, pager };
 }
 
+type VisitPage = { path:string; first:number; clicks:number; visibleMs:number; activeMs:number };
+type Visit = Omit<VisitPage,"path"> & { source:string; device:string; browser:string; os:string; pages:VisitPage[] };
+type HistoryBatch = { items:Visit[]; total:number; offset:number; until:number };
+const visitTime = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const visitDate = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit"});
+const quantity = (n:number, one:string, many:string) => format(n)+" "+(n===1?one:many);
+
+function VisitRoute({ visit, back, page }: {visit:Visit; back?:()=>void; page:string}) {
+  const {ref,start,end,pager} = usePanelPages(visit.pages.length,6,false,"Percurso");
+  const backButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(()=>{backButton.current?.focus({preventScroll:true});},[]);
+  return <section className={`${styles.panel} ${styles.route}`}>
+    <div className={styles.tableHeading}>
+      {back ? <button ref={backButton} className={styles.backVisits} onClick={back}><Icon type="arrow"/> Todas as visitas</button> : <h2>Percurso da visita</h2>}
+      {pager}
+    </div>
+    <div className={styles.visitMeta}>
+      <strong>{visitDate.format(visit.first)} · {visitTime.format(visit.first)}</strong>
+      <span>{visit.source} · {display(visit.device)} · {visit.browser} · {visit.os}</span>
+      <span>{quantity(visit.pages.length,"página","páginas")} · {quantity(visit.clicks,"clique","cliques")} · {durations(visit.activeMs)} de tempo ativo</span>
+    </div>
+    <div ref={ref} className={styles.steps} aria-label="Páginas em ordem de acesso">
+      {visit.pages.slice(start,end).map((step,i)=>
+        <div className={styles.step} key={start+i} data-match={page===step.path}>
+          <span className={styles.stop}>{start+i+1}</span>
+          <div><strong title={step.path}>{display(step.path)}</strong>
+            <small>{visitTime.format(step.first)} · {quantity(step.clicks,"clique","cliques")}</small>
+          </div>
+          <div><strong>{durations(step.visibleMs)} na tela</strong><small>{durations(step.activeMs)} ativo</small></div>
+        </div>)}
+    </div>
+  </section>;
+}
+
+function VisitHistory({report,compact}:{report:Report;compact:boolean}) {
+  const {visits,period,filters}=report;
+  const [entries,setEntries]=useState(visits?.items ?? []);
+  const [chosen,setChosen]=useState<number|null>(null);
+  const [failed,setFailed]=useState(false);
+  const listTitle="Histórico de visitas";
+  const {ref,start,end,pager}=usePanelPages(visits?.total ?? 0,6,false,listTitle);
+  const active=chosen!==null && chosen>=start && chosen<end ? chosen : start;
+  const detail=compact && chosen!==null;
+  const pending=!!visits && Math.min(end,visits.total)>entries.length;
+  const returnTo=useRef<HTMLButtonElement|null>(null);
+  function back(){
+    setChosen(null);
+    requestAnimationFrame(()=>returnTo.current?.focus({preventScroll:true}));
+  }
+
+  useEffect(()=>{
+    if(!pending || !visits || failed) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({...filters, days:String(period.days),
+      historyOffset:String(entries.length),historyUntil:String(visits.until)});
+    async function nextBatch(){
+      try {
+        const response=await fetch("/api/admin/analytics?"+query,{cache:"no-store",signal:controller.signal});
+        if(!response.ok) throw Error();
+        const data:HistoryBatch=(await response.json()).visits;
+        if(data.until!==visits?.until || data.offset!==entries.length || !data.items.length) throw Error();
+        if(!controller.signal.aborted) setEntries(old=>old.concat(data.items));
+      } catch {
+        if(!controller.signal.aborted) setFailed(true);
+      }
+    }
+    void nextBatch();
+    return ()=>controller.abort();
+  },[pending,visits,period.days,filters,entries.length,failed]);
+
+  return <div className={styles.history} data-detail={detail} onKeyDown={e=>{if(detail && e.key==="Escape")back();}}>
+    <section className={`${styles.panel} ${styles.visits}`}>
+      <div className={styles.tableHeading}><div><h2>{listTitle}</h2>
+        <p className={styles.sub}>Mais recentes primeiro · {quantity(visits?.total??0,"visita","visitas")}</p></div>{pager}</div>
+      <div ref={ref} className={styles.visitList} aria-label={listTitle}>
+        {!visits ? <p className={styles.emptySmall}>Histórico indisponível nesta versão do relatório.</p>
+        : !visits.total ? <p className={styles.emptySmall}>Nenhuma visita neste período com os filtros atuais.</p>
+        : pending ? <p role="status" className={styles.emptySmall}>{failed ? <>Atualize o painel ou <button className={styles.textButton} onClick={()=>setFailed(false)}>tente novamente</button>.</> : "Carregando visitas…"}</p>
+        : entries.slice(start,end).map((visit,i)=>{
+          const index=start+i;
+          const entry=visit.pages[0].path;
+          const route=filters.page && filters.page!==entry ? display(entry)+" → "+display(filters.page) : display(entry);
+          return <button key={index} className={styles.visitRow} aria-pressed={!compact && index===active}
+            onClick={e=>{returnTo.current=e.currentTarget;setChosen(index);}}>
+            <span><strong>{visitTime.format(visit.first)}</strong><small>{visitDate.format(visit.first)}</small></span>
+            <span><strong title={route}>{route}</strong>
+              <small title={visit.source}>{visit.source} · {display(visit.device)}</small></span>
+            <span><strong>{durations(visit.visibleMs)}</strong><small>{quantity(visit.pages.length,"página","páginas")}</small></span>
+            <Icon type="arrow"/>
+          </button>;
+        })}
+      </div>
+    </section>
+    {(!compact || detail) && !pending && entries[active] &&
+      <VisitRoute visit={entries[active]} key={active} page={filters.page} back={compact?back:undefined}/>}
+  </div>;
+}
+
+function useCardSwipe(enabled:boolean, change:(direction:number)=>void) {
+  const origin=useRef<{x:number;y:number;id:number}|null>(null);
+  return {
+    onPointerDown(e:React.PointerEvent<HTMLDivElement>){
+      origin.current=null;
+      if(!enabled || !e.isPrimary || e.button!==0 ||
+        (e.target as Element).closest("input,select,button,a,[role=slider],[role=button]"))return;
+      // Leave the edges to Safari's back and forward gestures.
+      if(e.clientX<21 || e.clientX>window.innerWidth-21)return;
+      origin.current={x:e.clientX,y:e.clientY,id:e.pointerId};
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerCancel(){origin.current=null;},
+    onPointerUp(e:React.PointerEvent<HTMLDivElement>){
+      const start=origin.current;
+      origin.current=null;
+      if(!enabled || !start || e.pointerId!==start.id)return;
+      const dx=e.clientX-start.x, dy=e.clientY-start.y;
+      if(Math.abs(dx)>=44 && Math.abs(dx)>1.6*Math.abs(dy)) change(dx<0?1:-1);
+    }
+  };
+}
+
 function Ranking({ title, subtitle, items, total, limit=6, onDetails }: { title: string; subtitle?: string; items: Rank[]; total?: number; limit?: number; onDetails?: () => void }) {
   const {ref, start, end, pager} = usePanelPages(items.length, limit, Boolean(onDetails), title);
   const revision=useContext(MotionRevision);
@@ -236,7 +359,7 @@ function Journey({report}:{report:Report}) {
 }
 
 function DetailTable({title,subtitle,rows,kind,limit=6,onDetails}:{title:string;subtitle:string;rows:Row[];kind:"pages"|"sections"|"projects"|"actions";limit?:number;onDetails?:()=>void}) {
-  const {ref, start, end, pager} = usePanelPages(rows.length, limit, Boolean(onDetails), title);
+  const {ref, start, end, pager} = usePanelPages(rows.length,limit, Boolean(onDetails), title);
   const columns=kind==="projects"?["Projeto","Visitas","Aberturas","Exibições","Tempo ativo"]:kind==="pages"?["Página","Visualizações","Cliques","Tempo médio ativo","Rolagem máx."]:kind==="sections"?["Seção","Visitas","Cliques","Tempo ativo"]:["Interação","Cliques","Visitas"];
   return <section className={styles.panel}><div className={styles.tableHeading}><div><h2>{title}</h2><p className={styles.sub}>{subtitle}</p></div>{onDetails?<button className={styles.textButton} onClick={onDetails}>Detalhes<span className={styles.srOnly}> de {title.toLowerCase()}</span></button>:pager}</div>
     {rows.length ? <div ref={ref} className={`${styles.tableScroll} ${onDetails?styles.overviewTable:""}`} tabIndex={0} aria-label={title}><table><thead><tr>{columns.map(c=><th key={c}>{c==="Visualizações"?<><span className={styles.fullColumn}>{c}</span><span className={styles.shortLabel}>Vistas</span></>:c}</th>)}</tr></thead><tbody>{rows.slice(start,end).map((row,i)=><tr key={row.name} style={{"--stagger":`${Math.min(i,8)*24}ms`} as React.CSSProperties}><th scope="row" title={row.name}>{display(row.name)}{!onDetails&&kind==="pages"&&row.name!=="/"&&<small>{row.name}</small>}</th>{kind==="projects"?<><td>{format(row.visits)}</td><td>{format(row.opens)}</td><td>{format(row.impressions)}</td><td>{durations(row.activeMs)}</td></>:kind==="pages"?<><td>{format(row.views)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs/Math.max(1,row.views))}</td><td>{row.depth}%</td></>:kind==="sections"?<><td>{format(row.sessions)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs)}</td></>:<><td>{format(row.clicks)}</td><td>{format(row.sessions)}</td></>}</tr>)}</tbody></table></div>:<p className={styles.emptySmall}>Ainda não há dados para esta análise.</p>}
@@ -375,6 +498,7 @@ export default function AnalyticsDashboard() {
     {id:"interactions",label:"Cliques e seções",icon:"click"},
     {id:"acquisition",label:"Origem e conversão",icon:"target"},
     {id:"technology",label:"Dispositivos e horários",icon:"clock"},
+    {id:"history",label:"Histórico de visitas",icon:"history"},
   ] as const;
   type ReportView = typeof reportViews[number]["id"];
   const { selected, select, view, card, compact, navRef, reportRef } = useReportMotion<ReportView>("overview", !!report);
@@ -388,8 +512,24 @@ export default function AnalyticsDashboard() {
       setNight(undefined);
     } catch { setNight(!night); }
   }
+  // Keep the desktop layout intact. On small screens the same ordering
+  // drives swipes, arrows and the shortcuts from the overview.
+  function mobileOrder(tab:ReportView){
+    if(!report || !s)return [];
+    const counts:Record<ReportView,number[]> = {
+      overview:[s.sessions,report.devices.length,report.sources.length,report.projects.length,report.pages.length],
+      content:[report.projects.length,report.pages.length,report.landing.length],
+      interactions:[report.sections.length,report.actions.length],
+      acquisition:[report.sources.length,s.sessions,report.campaigns.length,report.referrers?.length,report.mediums?.length],
+      technology:[report.devices.length,report.hours.length,report.viewports.length,report.browsers.length,report.os.length,report.screens.length,report.languages.length],
+      history:[s.sessions],
+    };
+    const pagesIndex=tab==="overview"?4:tab==="content"?1:-1;
+    const priority=(index:number)=>(counts[tab][index]?0:2)+(index===pagesIndex?0:1);
+    return counts[tab].map((_,i)=>i).sort((a,b)=>priority(a)-priority(b));
+  }
   function openDetails(next: ReportView, index = 0) {
-    select(next, compact ? index : 0);
+    select(next, compact ? Math.max(0,mobileOrder(next).indexOf(index)) : 0);
     document.getElementById(`analytics-view-${next}`)?.focus({preventScroll:true});
     document.getElementById("analytics-reports")?.scrollIntoView({block:"nearest"});
   }
@@ -436,6 +576,7 @@ export default function AnalyticsDashboard() {
   function reportGroups() {
     if (!report || !s) return [];
     switch (view) {
+      case "history": return [{layout:"",tiles:[<VisitHistory key={report.generatedAt} report={report} compact={compact}/>]}];
       case "overview": return [
         {layout:styles.heroGrid, tiles:[
           <Trend report={report} key="overview-0-0"/>,
@@ -444,7 +585,7 @@ export default function AnalyticsDashboard() {
         ]},
         {layout:styles.two, tiles:[
           <DetailTable title="Projetos mais procurados" subtitle="Aberturas, exibições e visitas" rows={report.projects} kind="projects" limit={4} onDetails={()=>openDetails("content")} key="overview-1-0"/>,
-          <DetailTable title="Páginas mais acessadas" subtitle="Visualizações, cliques e rolagem" rows={report.pages} kind="pages" limit={4} onDetails={()=>openDetails("content",1)} key="overview-1-1"/>
+          <DetailTable title="Páginas mais acessadas" subtitle="Visualizações, cliques e rolagem" rows={report.pages} kind="pages" limit={compact ? 10 : 4} onDetails={()=>openDetails("content",1)} key="overview-1-1"/>
         ]}
       ];
       case "content": return [
@@ -487,7 +628,12 @@ export default function AnalyticsDashboard() {
     }
   }
   const groups = reportGroups();
-  const tiles = groups.flatMap(group => group.tiles);
+  const allTiles = groups.flatMap(group => group.tiles);
+  const tiles = mobileOrder(view).map(index=>allTiles[index]);
+  const swipe = useCardSwipe(compact && tiles.length>1 && selected===view, direction=>{
+    const next=card+direction;
+    if(next>=0 && next<tiles.length)select(view,next);
+  });
   return <div className={styles.app} data-theme={night?"dark":"light"} data-report={selected}>
     <header className={styles.header}>
       <div className={styles.brand}>
@@ -512,23 +658,23 @@ export default function AnalyticsDashboard() {
           <button aria-label="Exportar CSV" title="Exportar CSV" className={styles.primary} disabled={!report||loading} onClick={()=>report&&exportReport(report)}><Icon type="download"/><span>Exportar CSV</span></button>
         </div>
       </div>
-      <div ref={filterBar} className={styles.filterBar} onKeyDown={e=>{if(showFilters && e.key==="Escape"){setShowFilters(false);document.getElementById("toggle-filters")?.focus();}}}><div className={styles.period} aria-label="Período">{[[1,"Hoje"],[7,"7 dias"],[30,"30 dias"],[90,"90 dias"]].map(([value,label])=><button key={value} aria-pressed={days===value} onClick={()=>setDays(Number(value))}>{label}</button>)}</div>
+      <div ref={filterBar} className={styles.filterBar} onKeyDown={e=>{if(showFilters && e.key==="Escape"){setShowFilters(false);document.getElementById("toggle-filters")?.focus();}}}><div className={styles.period} aria-label="Período">{[[1,"Hoje"],[7,"7 dias"],[30,"30 dias"],[90,"90 dias"]].map(([value,label])=><button key={value} aria-pressed={days===value} onClick={()=>{select(selected);setDays(Number(value));}}>{label}</button>)}</div>
         <button id="toggle-filters" className={styles.filterToggle} type="button" aria-controls="audience-filters" aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}>Filtros{[page,source,device].some(Boolean)?" ("+[page,source,device].filter(Boolean).length+")":""}</button>
-        <div id="audience-filters" className={styles.selects} data-open={showFilters}><label><span>Página</span><select aria-label="Página" value={page} onChange={e=>setPage(e.target.value)}><option value="">Todas as páginas</option>{report?.options.pages.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label><label><span>Origem</span><select aria-label="Origem" value={source} onChange={e=>setSource(e.target.value)}><option value="">Todas as origens</option>{report?.options.sources.map(x=><option key={x}>{x}</option>)}</select></label><label><span>Dispositivo</span><select aria-label="Dispositivo" value={device} onChange={e=>setDevice(e.target.value)}><option value="">Todos</option>{report?.options.devices.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label></div></div>
+        <div id="audience-filters" className={styles.selects} data-open={showFilters}><label><span>Página</span><select aria-label="Página" value={page} onChange={e=>{select(selected);setPage(e.target.value);}}><option value="">Todas as páginas</option>{report?.options.pages.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label><label><span>Origem</span><select aria-label="Origem" value={source} onChange={e=>{select(selected);setSource(e.target.value);}}><option value="">Todas as origens</option>{report?.options.sources.map(x=><option key={x}>{x}</option>)}</select></label><label><span>Dispositivo</span><select aria-label="Dispositivo" value={device} onChange={e=>{select(selected);setDevice(e.target.value);}}><option value="">Todos</option>{report?.options.devices.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label></div></div>
       {!error && <div className={styles.status} aria-live="polite">{report?.preview&&<span className={styles.preview}>Prévia local · dados de teste</span>}<span>{report? `${dayLabel(report.period.start)} a ${dayLabel(report.period.end)} · horário de Brasília`:"Preparando a primeira consulta"}</span>{report?.truncated&&<span>Limite de registros atingido. Reduza o período.</span>}{s?.sessions===0&&!loading&&<span className={styles.emptyStatus}><Icon type="chart"/> Sem visitas neste recorte. As métricas aparecem quando novas visitas são registradas.</span>}</div>}
       {error&&<div role="alert" className={styles.error}><p>{error}</p><button onClick={()=>setRefresh(n=>n+1)}>Tentar novamente</button></div>}
       {!report&&loading&&<div aria-label="Carregando métricas" className={styles.skeletonContent}><div className={styles.skeletonGrid}>{Array.from({length:6},(_,i)=><div key={i} className={styles.skeleton}/>)}</div><div className={styles.heroGrid}>{Array.from({length:3},(_,i)=><div key={i} className={`${styles.skeleton} ${styles.chartSkeleton}`}/>)}</div></div>}
       {report&&s&&<MotionRevision.Provider value={report.generatedAt}><div className={styles.content} aria-busy={loading}>
         <div className={styles.metrics}>{metrics.map(({label,value,caption,icon,formatter},i)=><section className={styles.kpi} key={label} style={{"--delay":`${i*35}ms`} as React.CSSProperties}><div><span>{label}</span><Icon type={icon}/></div><strong><AnimatedNumber value={value} formatter={formatter}/></strong><small>{caption}</small></section>)}</div>
         <nav ref={navRef} id="analytics-reports" className={styles.reportNav} aria-label="Relatórios de audiência">
-          {reportViews.map((item,i)=><button aria-label={item.label} id={`analytics-view-${item.id}`} key={item.id} aria-pressed={selected===item.id} aria-controls="analytics-report-content" onClick={()=>select(item.id)}><Icon type={item.icon}/><span>{item.label}</span><span className={styles.shortLabel}>{["Resumo","Páginas","Cliques","Origem","Acessos"][i]}</span></button>)}
+          {reportViews.map((item,i)=><button aria-label={item.label} id={`analytics-view-${item.id}`} key={item.id} aria-pressed={selected===item.id} aria-controls="analytics-report-content" onClick={()=>select(item.id)}><Icon type={item.icon}/><span>{item.label}</span><span className={styles.shortLabel}>{["Resumo","Páginas","Cliques","Origem","Acessos","Histórico"][i]}</span></button>)}
         </nav>
-        {compact && <div className={styles.cardNav} aria-label="Cartões da aba" role="group">
+        {compact && tiles.length>1 && <div className={styles.cardNav} aria-label="Cartões da aba" role="group">
           <button aria-label="Cartão anterior" disabled={card===0} onClick={()=>select(view,card-1)}><Icon type="arrow"/></button>
-          <span aria-live="polite">Cartão {card+1} de {tiles.length}</span>
+          <span aria-live="polite">{card+1} de {tiles.length} <span className={styles.hint}>· Deslize para navegar</span></span>
           <button aria-label="Próximo cartão" disabled={card+1>=tiles.length} onClick={()=>select(view,card+1)}><Icon type="arrow"/></button>
         </div>}
-        <div ref={reportRef} id="analytics-report-content" className={styles.reportContent} data-view={view} key={view+card} aria-label={reportViews.find(item=>item.id===view)?.label}>
+        <div ref={reportRef} {...swipe} id="analytics-report-content" className={styles.reportContent} data-view={view} key={view+card} aria-label={reportViews.find(item=>item.id===view)?.label}>
           {compact ? tiles[card] : groups.map(({layout,tiles}, i) =>
             layout ? <div className={layout} key={i}>{tiles}</div> : tiles)}
 
