@@ -7,7 +7,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   ['Areia',[8,'Lilás'],[7,'Lilás']],
   ['Treino',[15,'Preto'],[53,'Marrom']]
  ]
- const featured=[['Quadra',[11,'Branco'],[31,'Azul Claro']],['Areia',[9,'Rosa'],[7,'Branco']],['Treino',[15,'Preto'],[0,'Vinho']],['Vestidos',[4,'Azul Marinho']]]
+ const featured=[['Quadra',[11,'Branco'],[30,'Cinza']],['Areia',[9,'Rosa'],[7,'Branco']],['Treino',[15,'Preto'],[0,'Vinho']],['Vestidos',[4,'Azul Marinho']]]
  let ai=true,sets=featured
  const match=id=>pieces.find(x=>x.id===id)
  const label=i=>outfit.length===1?'Vestido':labels[i]
@@ -120,7 +120,6 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   }
  })
  start(0)
- if(new URLSearchParams(location.search).get('peca')==='30-0')change(1,make(30,'Cinza'))
  return {
   accepts:(p,shade)=>match(p.id)?.shade===shade||groups.some(group=>group.test(p.title)),
   tryOn(p,shade,fit){
