@@ -14,6 +14,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
  const labels=['Parte de cima','Parte de baixo','Acessório']
  const groups=[/^(Regata|Camiseta|Top)/,/^(Shorts|Saia|Calça|Legging)/,/^Boné/]
  const make=(id,shade=Object.keys(data[id].colors)[0])=>({id,shade,fit:data[id].colors[shade].sizes.includes('U')?'U':''})
+ const setZoom=installZoom($('.mirror'))
  const preview=studio({colors,icon})
  let outfit,preset
  function start(n){
@@ -73,6 +74,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   }
   if(d.view){
    const model=d.view==='model'
+   if(!model)setZoom(false)
    $('#model').hidden=!model
    $('#photos').hidden=model
    $('.expand').hidden=!model
@@ -81,9 +83,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
    return
   }
   if(b.classList.contains('expand')){
-   const on=$('.mirror').classList.toggle('zoomed')
-   b.setAttribute('aria-pressed',on)
-   b.setAttribute('aria-label',on?'Mostrar look inteiro':'Ampliar look')
+   setZoom(!$('.mirror').classList.contains('zoomed'))
    return
   }
   if('set' in d){start(+d.set);$('.presets [aria-pressed=true]').focus({preventScroll:true});return}
@@ -139,4 +139,75 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
    $('#look').scrollIntoView()
   }
  }
+}
+
+function installZoom(frame){
+ const area=frame.querySelector('#model'),canvas=area.querySelector('canvas'),button=frame.querySelector('.expand')
+ const hint=document.createElement('span')
+ hint.className='pan-hint'
+ hint.textContent='Arraste para explorar'
+ hint.setAttribute('aria-hidden','true')
+ frame.append(hint)
+ let active=false,drag=null,x=0,y=0,maxX=0,up=0,down=0
+ function move(dx,dy){
+  x=Math.max(-maxX,Math.min(maxX,dx))
+  y=Math.max(-up,Math.min(down,dy))
+  canvas.style.translate='calc(-50% + '+x+'px) '+y+'px'
+ }
+ function measure(){
+  if(!active)return
+  const scale=parseFloat(getComputedStyle(frame).getPropertyValue('--look-scale'))
+  const height=area.clientHeight
+  const excess=height*(scale-1)
+  maxX=Math.max(0,Math.min(area.clientWidth*.34,(height*canvas.width/canvas.height*scale-area.clientWidth)/2-1))
+  down=excess*.37
+  up=excess-down
+  move(x,y)
+ }
+ function stop(e){
+  if(!drag||e&&e.pointerId!==drag.id)return
+  const id=drag.id
+  drag=null
+  area.classList.remove('dragging')
+  if(area.hasPointerCapture(id))area.releasePointerCapture(id)
+ }
+ function setZoom(on){
+  stop()
+  active=on
+  frame.classList.toggle('zoomed',on)
+  button.setAttribute('aria-pressed',String(on))
+  button.setAttribute('aria-label',on?'Mostrar look inteiro. Use as setas para mover ou Escape para sair.':'Ampliar look')
+  hint.hidden=!on
+  x=y=0
+  canvas.style.removeProperty('translate')
+  if(on)measure()
+ }
+ area.addEventListener('pointerdown',e=>{
+  if(!active||drag||e.button!==0||!e.isPrimary)return
+  area.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,left:e.clientX-x,top:e.clientY-y}
+  area.classList.add('dragging')
+  button.focus({preventScroll:true})
+ })
+ area.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  hint.hidden=true
+  move(e.clientX-drag.left,e.clientY-drag.top)
+ })
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])area.addEventListener(type,stop)
+ window.addEventListener('blur',()=>stop())
+ new ResizeObserver(measure).observe(area)
+ button.addEventListener('keydown',e=>{
+  if(!active)return
+  const step=e.shiftKey?100:38
+  const delta={ArrowUp:[0,-step],ArrowDown:[0,step],ArrowLeft:[-step,0],ArrowRight:[step,0]}[e.key]
+  if(!delta)return
+  e.preventDefault()
+  hint.hidden=true
+  move(x+delta[0],y+delta[1])
+ })
+ document.addEventListener('keydown',e=>{
+  if(active&&e.key==='Escape'&&!document.querySelector('dialog[open]'))setZoom(false)
+ })
+ return setZoom
 }
