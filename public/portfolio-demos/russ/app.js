@@ -6,22 +6,24 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)')
 const viewer=$('#viewer'),brief=$('#brief'),zoom=$('#zoom'),hero=$('#feature')
 const pad=n=>String(n).padStart(2,'0')
 let slide=0,filter=0,index,ids=order,opened=false
-function feature(n){
+const arrowNE='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20 20 4M5 4h15v15"/></svg>'
+const artURL=id=>'/portfolio-demos/russ/'+id+'.webp'
+const circular=(items,position,delta)=>items[(position+delta+items.length)%items.length]
+function warmImages(items,position){
+ for(const delta of [-1,1]){const image=new Image();image.src=artURL(circular(items,position,delta))}
+}
+function feature(n,swiped=false){
+ if(hero.classList.contains('swipe-transition')&&!swiped)return
  slide=(slide+n+slides.length)%slides.length
- const w=works[slides[slide]],image=new Image()
- const target=slide
- image.onload=()=>{
- if(target!==slide)return
- const old=hero.lastElementChild
- hero.append(image)
+ const w=works[slides[slide]],image=hero.querySelector('.work-current')
+ image.src=artURL(w.id);image.alt=w.name
  hero.setAttribute('aria-label',w.name)
- if(reduce.matches)old.remove()
- else image.animate([{opacity:0,clipPath:'inset(0 0 0 85%)'},{opacity:1,clipPath:'inset(0)'}],{duration:530,easing:'cubic-bezier(.22,.8,.3,1)'}).finished.then(()=>old.remove())
- }
- image.src='/portfolio-demos/russ/'+w.id+'.webp';image.alt=w.name
+ if(!reduce.matches&&!swiped)image.animate([{opacity:.5},{opacity:1}],{duration:260,easing:'ease-out'})
  $('#num').textContent=pad(slide+1)
  $('.pager i b').style.width=20*(slide+1)+'%'
+ warmImages(slides,slide)
 }
+warmImages(slides,slide)
 $('#prev').onclick=()=>feature(-1)
 $('#next').onclick=()=>feature(1)
 function menu(open){
@@ -42,11 +44,11 @@ all('#layout button').forEach((b,i)=>b.onclick=()=>{
  $('#grid').classList.toggle('list',!!i)
  motion()
 })
-function showWork(id,replace=false){
+function showWork(id,replace=false,swiped=false){
  const url='#art-'+works[id].slug
  if(replace)history.replaceState(history.state,'',url)
  else {history.pushState({lightbox:true},'',url);opened=true}
- render()
+ render(swiped)
 }
 all('#grid a').forEach(link=>link.onclick=e=>{
  if(e.ctrlKey||e.metaKey||e.shiftKey)return
@@ -60,32 +62,42 @@ function reset(){
  zoom.setAttribute('aria-label',t.zoom)
  $('.stage').scrollTo(0,0)
 }
-function render(){
+function render(swiped=false){
  const w=works.find(x=>'#art-'+x.slug===location.hash)
  all('.langs a').forEach(a=>a.href=a.pathname+location.hash)
  if(!w){if(viewer.open)viewer.close();return}
  if(!ids.includes(w.id))ids=order
  index=ids.indexOf(w.id)
  reset()
- const img=$('#zoom img')
- img.src='/portfolio-demos/russ/'+w.id+'.webp';img.alt=w.name
- $('#info').innerHTML='<div class="meta">'+t.kinds[w.kind]+'</div><h2 id="arttitle">'+w.name+'</h2><dl><dt>'+t.technique+'</dt><dd>'+t.techniques[w.kind]+'</dd><dt>'+(w.kind===2?t.height:t.dimensions)+'</dt><dd>'+(lang==='en'?w.size:w.size.replaceAll('.',','))+' cm</dd></dl><p>'+t.signed+'</p><button class="cta" type="button" data-simulate>'+t.shop+' ↗</button><button class="underline" type="button" data-simulate>'+t.ask+' ↗</button><p id="demo-status" role="status"></p><button class="copy">'+t.copy+'</button>'
+ const img=zoom.querySelector('.work-current')
+ img.src=artURL(w.id);img.alt=w.name
+ $('#info').innerHTML=`<div class="meta">${t.kinds[w.kind]}</div>
+  <h2 id="arttitle">${w.name}</h2>
+  <dl><div><dt>${t.technique}</dt><dd>${t.techniques[w.kind]}</dd></div><div><dt>${w.kind===2?t.height:t.dimensions}</dt><dd>${lang==='en'?w.size:w.size.replaceAll('.',',')} cm</dd></div></dl>
+  <p class="art-signed">${t.signed}</p>
+  <div class="art-actions"><button class="cta" type="button" data-simulate>${t.shop}${arrowNE}</button><button class="underline" type="button" data-simulate>${t.ask}${arrowNE}</button></div>
+  <div class="art-feedback"><button class="copy" type="button">${t.copy}</button><p id="demo-status" role="status"></p></div>`
  all('[data-simulate]').forEach(button=>button.onclick=()=>{$('#demo-status').textContent=t.completed})
  $('.copy').onclick=async e=>{
- try{await navigator.clipboard.writeText(location.href);e.target.textContent=t.copied}catch{e.target.textContent=location.href}
+ try{await navigator.clipboard.writeText(location.href);e.target.textContent=t.copied}catch{$('#demo-status').textContent=location.href}
  }
- $('.viewerbar span').textContent=pad(index+1)+' / '+pad(ids.length)
+ $('.viewerbar span').innerHTML='<b>'+pad(index+1)+' / '+pad(ids.length)+'</b><small>'+t.swipe+'</small>'
+ $('.viewerbar span').setAttribute('aria-label',t.swipe+' · '+(index+1)+' / '+ids.length)
  if(!viewer.open)viewer.showModal()
  viewer.scrollTop=0
- if(!reduce.matches)img.animate([{opacity:.4},{opacity:1}],300)
+ if(!reduce.matches&&!swiped)img.animate([{opacity:.4},{opacity:1}],300)
+ warmImages(ids,index)
 }
-window.addEventListener('hashchange',render)
+window.addEventListener('hashchange',()=>render())
 render()
 function closeViewer(){
  if(opened&&history.state?.lightbox){history.back();opened=false}
  else{history.replaceState(null,'',location.pathname);render()}
 }
-function advance(delta){showWork(ids[(index+delta+ids.length)%ids.length],true)}
+function advance(delta,swiped=false){
+ if(zoom.classList.contains('swipe-transition')&&!swiped)return
+ showWork(circular(ids,index,delta),true,swiped)
+}
 $('#left').onclick=()=>advance(-1)
 $('#right').onclick=()=>advance(1)
 zoom.onclick=e=>{
@@ -105,15 +117,66 @@ document.addEventListener('keydown',e=>{
  if(n&&viewer.open)advance(n)
  else if(n&&scrollY<innerHeight*.5)feature(n)
 })
-for(const el of [zoom,hero]){
- let x,y
- el.ontouchstart=e=>{x=e.touches[0].clientX;y=e.touches[0].clientY}
- el.ontouchend=e=>{
- const dx=x-e.changedTouches[0].clientX,dy=y-e.changedTouches[0].clientY
- if(!el.classList.contains('in')&&Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5){
- e.preventDefault();(el===zoom?advance:feature)(Math.sign(dx))
- }}
+// Follow the pointer with the current image and reveal the adjacent work underneath.
+function installSwipe(surface,adjacent,change){
+ const current=surface.querySelector('.work-current')
+ const preview=new Image()
+ preview.className='swipe-preview';preview.alt='';preview.draggable=false;preview.setAttribute('aria-hidden','true')
+ surface.prepend(preview)
+ let gesture=null,suppressClick=false,resetTimer
+ const resetVisual=()=>{
+  current.style.transform='';current.style.opacity='';preview.style.opacity='';preview.style.transform=''
+  surface.classList.remove('dragging','swipe-transition')
+ }
+ const transform=(offset,width)=>`translate3d(${offset}px,0,0) rotate(${Math.max(-12,Math.min(12,offset/width*15))}deg)`
+ surface.addEventListener('dragstart',event=>event.preventDefault())
+ surface.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary||event.button!==0||surface.classList.contains('in')||surface.classList.contains('swipe-transition'))return
+  gesture={id:event.pointerId,x:event.clientX,y:event.clientY,started:performance.now(),dx:0,dragging:false,direction:0}
+ })
+ surface.addEventListener('pointermove',event=>{
+  if(!gesture||event.pointerId!==gesture.id)return
+  const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y,w=surface.clientWidth
+  if(!gesture.dragging){
+   if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){gesture=null;return}
+   if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy)*1.15)return
+   gesture.dragging=true;surface.classList.add('dragging');surface.setPointerCapture(event.pointerId)
+  }
+  gesture.dx=dx
+  const direction=dx<0?1:-1
+  if(direction!==gesture.direction){preview.src=artURL(adjacent(direction));gesture.direction=direction}
+  const progress=Math.min(1,Math.abs(dx)/Math.max(1,w*.45))
+  if(!reduce.matches){current.style.transform=transform(dx,w);preview.style.opacity=String(progress);preview.style.transform=`scale(${.94+progress*.06})`}
+ })
+ async function finish(event,cancel=false){
+  if(!gesture||gesture.id!==event.pointerId)return
+  const active=gesture;gesture=null
+  if(!active.dragging)return
+  suppressClick=true;clearTimeout(resetTimer);resetTimer=setTimeout(()=>suppressClick=false,400)
+  if(event.cancelable)event.preventDefault()
+  const width=Math.max(1,surface.clientWidth),dx=active.dx
+  const speed=Math.abs(dx)/Math.max(1,performance.now()-active.started)
+  const commit=!cancel&&(Math.abs(dx)>Math.min(115,width*.22)||(Math.abs(dx)>45&&speed>.55))
+  surface.classList.remove('dragging');surface.classList.add('swipe-transition')
+  if(!reduce.matches){
+   const duration=commit?240:180
+   const motion=current.animate([
+    {transform:transform(dx,width),opacity:1},
+    {transform:commit?transform(Math.sign(dx)*width*1.25,width):'translate3d(0,0,0) rotate(0deg)',opacity:commit?0:1}
+   ],{duration,easing:'cubic-bezier(.22,.8,.3,1)',fill:'forwards'})
+   const reveal=preview.animate([{opacity:Number(preview.style.opacity||0),transform:preview.style.transform||'scale(.94)'},{opacity:commit?1:0,transform:commit?'scale(1)':'scale(.94)'}],{duration,easing:'ease-out',fill:'forwards'})
+   await Promise.allSettled([motion.finished,reveal.finished]);motion.cancel();reveal.cancel()
+  }
+  if(commit&&(surface!==zoom||viewer.open))change(dx<0?1:-1,true)
+  resetVisual()
+ }
+ surface.addEventListener('pointerup',event=>finish(event))
+ surface.addEventListener('pointercancel',event=>finish(event,true))
+ surface.addEventListener('lostpointercapture',event=>{if(event.target===surface)finish(event,true)})
+ surface.addEventListener('click',event=>{if(suppressClick){event.preventDefault();event.stopImmediatePropagation();suppressClick=false}},true)
 }
+installSwipe(hero,delta=>circular(slides,slide,delta),feature)
+installSwipe(zoom,delta=>circular(ids,index,delta),advance)
 for(const d of [viewer,brief]){
  const close=d===viewer?closeViewer:()=>brief.close()
  d.querySelector('.close').onclick=close

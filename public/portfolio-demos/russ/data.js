@@ -49,6 +49,7 @@ export function dictionary(lang){
  hint:t('Você confere a mensagem antes de enviar.','You can review the message before sending.','Podrás revisar el mensaje antes de enviarlo.'),
  missing:t('Preencha este campo.','Please complete this field.','Completa este campo.'),
  back:t('Voltar ao topo','Back to top','Volver arriba'),grid:t('Galeria','Gallery','Galería'),list:t('Lista','List','Lista'),
+ swipe:t('Arraste para explorar','Drag to explore','Desliza para explorar'),
  copy:t('Copiar link','Copy link','Copiar enlace'),copied:t('Link copiado','Link copied','Enlace copiado')
  }
 }
