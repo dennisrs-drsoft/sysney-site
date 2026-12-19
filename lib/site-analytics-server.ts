@@ -43,7 +43,7 @@ export async function collectAnalytics(batch:Batch,origin:string){
     try{await writeFile(path.join(directory,`${day}-${batch.id}.json`),JSON.stringify({batch,day,time}),{flag:"wx"});}catch(e){if((e as NodeJS.ErrnoException).code!=="EEXIST")throw e;}
     return new Response(null,{status:204});
   }
-  const key=process.env.ADMIN_BACKEND_KEY;if(!key)return new Response(null,{status:503});
+  const key=process.env.ANALYTICS_COLLECT_KEY;if(!key)return new Response(null,{status:503});
   return fetch(`${backend}/coleta`,{method:"POST",headers:{"x-functions-key":key,"x-site-origin":origin,"Content-Type":"application/json"},body:JSON.stringify(batch),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
 }
 export async function readAnalytics(request:NextRequest,origin:string){
@@ -59,7 +59,7 @@ export async function readAnalytics(request:NextRequest,origin:string){
     }
     return Response.json({...summarizeAnalytics(records,period,filters,truncated),preview:true},{headers:{"Cache-Control":"no-store"}});
   }
-  const key=process.env.ADMIN_BACKEND_KEY;if(!key)return Response.json({erro:"Armazenamento de métricas ainda não configurado."},{status:503});
+  const key=process.env.ANALYTICS_REPORT_KEY;if(!key)return Response.json({erro:"Armazenamento de métricas ainda não configurado."},{status:503});
   const params=new URLSearchParams({days:String(period.days),...filters});
   return fetch(`${backend}/relatorio?${params}`,{headers:{"x-functions-key":key,"x-admin-site-origin":origin,"x-ms-client-principal":request.headers.get("x-ms-client-principal")||""},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(60000)});
 }

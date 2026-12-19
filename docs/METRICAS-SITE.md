@@ -5,7 +5,7 @@ O painel privado está em `/admin/metricas`. As páginas públicas e demonstraç
 ## Armazenamento e conceitos
 
 - Tabela Azure independente `SiteAnalytics`, no armazenamento `ANALYTICS_STORAGE_ACCOUNT` ou, na ausência dele, `ADMIN_STORAGE_ACCOUNT`. A identidade gerenciada precisa de acesso de dados à tabela e capacidade de criá-la.
-- A implantação deve incluir a API externa e a aplicação Next/SWA. As duas funções novas usam autenticação por chave de função, com a configuração existente `ADMIN_BACKEND_KEY`.
+- A implantação deve incluir a API externa e a aplicação Next/SWA. As duas funções novas usam chaves de função exclusivas, configuradas na SWA como `ANALYTICS_COLLECT_KEY` e `ANALYTICS_REPORT_KEY`. O acesso financeiro continua com sua própria chave.
 - Cada lote possui um UUID e uma partição com a data de Brasília. Repetições do mesmo lote na mesma data são idempotentes.
 - Visitante significa navegador com identificador aleatório de 30 dias. Visita é uma sessão por aba, com expiração após 30 minutos de inatividade. Não representa necessariamente uma pessoa física distinta.
 - Tempo ativo significa tempo em aba visível com navegação ou interação recente (até 60 segundos). O tempo visível também é armazenado. Exibições dos projetos são estimadas pela posição visível na tela, e aberturas e visitas às demonstrações são registradas separadamente.
