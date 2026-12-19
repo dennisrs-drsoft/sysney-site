@@ -8,5 +8,5 @@ export const portfolioDemos = [
   { slug: "pulso", name: "PULSO", category: "Academia e fitness", description: "Planos, programação de aulas e reservas de turmas." },
   { slug: "orbe", name: "ORBE", category: "Turismo e viagens", description: "Pesquisa de destinos, roteiros e simulação de reservas." },
   { slug: "russ", name: "RUSS", category: "Arte & portfólio autoral", description: "Proposta conceitual independente para apresentar obras, galeria interativa, idiomas e narrativa visual com grafite e movimento.", conceptual: true, preview: "/portfolio-previews/russ-logo.webp" },
-  { slug: "fitforall", name: "Fit For All", category: "Moda esportiva", description: "Provador virtual com cinco modelos, 225 looks e sacola interativa.", conceptual: true },
+  { slug: "fitforall", name: "Fit For All", category: "Moda esportiva", description: "Provador virtual com cinco modelos, 255 looks e sacola interativa.", conceptual: true },
 ] as const;

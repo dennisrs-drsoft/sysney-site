@@ -94,5 +94,11 @@ export default [
   "shade": "Marrom",
   "group": 2,
   "num": 16
+ },
+ {
+  "id": 30,
+  "num": 17,
+  "shade": "Cinza",
+  "group": 2
  }
 ]

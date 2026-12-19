@@ -1,4 +1,4 @@
-import pieces from './pecas.js?v=16'
+import pieces from './pecas.js?v=19'
 import {studio} from './studio.js?v=16'
 export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,save,cart}){
  const $=s=>document.querySelector(s)
@@ -23,8 +23,8 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   render()
  }
  function choices(i){
-  const matches=ai?pieces.filter(x=>x.group===(outfit.length===1?3:i+1)).sort((a,b)=>Number(b.num>10)-Number(a.num>10)).map(x=>data[x.id]):list.filter(p=>groups[i].test(p.title))
-  const html=matches.map(p=>'<button class="cartline" data-choose="'+p.id+'" data-slot="'+i+'">'+img(p,ai?match(p.id).shade:undefined)+'<span>'+p.name+'<small>'+(ai?match(p.id).shade+' · '+(match(p.id).num>10?'Nova · ':''):p.brand+' · ')+money(p.price)+'</small></span>'+icon('plus')+'</button>').join('')
+  const matches=ai?pieces.filter(x=>x.group===(outfit.length===1?3:i+1)).sort((a,b)=>b.num-a.num).map(x=>data[x.id]):list.filter(p=>groups[i].test(p.title))
+  const html=matches.map(p=>'<button class="cartline" data-choose="'+p.id+'" data-slot="'+i+'">'+img(p,ai?match(p.id).shade:undefined)+'<span>'+p.name+'<small>'+(ai?match(p.id).shade+' · '+(match(p.id).num===17?'Nova · ':''):p.brand+' · ')+money(p.price)+'</small></span>'+icon('plus')+'</button>').join('')
   sheet(label(i),html)
  }
  function photo(i){
@@ -45,6 +45,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',ai===(b.dataset.mode==='ai')))
   $('.legend').textContent=ai?'Prévia por IA em uma cor por peça. O tamanho não altera a imagem. Consulte as fotos originais para ver os detalhes.':'Simulação de cores e cortes aproximados. O tamanho não altera a imagem.'
   preview(outfit,ai?outfit.map(p=>match(p.id).num):null)
+  if(ai&&outfit[1]?.id===30) $('.legend').textContent='A loja indica Cinza, mas a foto tem tom azul-marinho. Prévia por IA, sem previsão de caimento.'
   $('#photos').innerHTML=outfit.map((_,i)=>photo(i)).join('')
   $('#slots').innerHTML=outfit.map(slot).join('')+(!ai&&outfit.length===2?'<button class="extra" data-swap="2">'+icon('plus')+' Incluir um boné</button>':'')
   $('#pieces').textContent='Total · '+outfit.length+(outfit.length===1?' peça':' peças')
@@ -119,6 +120,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   }
  })
  start(0)
+ if(new URLSearchParams(location.search).get('peca')==='30-0')change(1,make(30,'Cinza'))
  return {
   accepts:(p,shade)=>match(p.id)?.shade===shade||groups.some(group=>group.test(p.title)),
   tryOn(p,shade,fit){
