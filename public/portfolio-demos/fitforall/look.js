@@ -1,5 +1,5 @@
-import pieces from './pecas.js'
-import {studio} from './studio.js'
+import pieces from './pecas.js?v=16'
+import {studio} from './studio.js?v=16'
 export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,save,cart}){
  const $=s=>document.querySelector(s)
  const classic=[
@@ -7,7 +7,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   ['Areia',[8,'Lilás'],[7,'Lilás']],
   ['Treino',[15,'Preto'],[53,'Marrom']]
  ]
- const featured=[classic[0],['Areia',[20,'Verde Militar'],[7,'Branco']],classic[2],['Vestidos',[1,'Manteiga']]]
+ const featured=[['Quadra',[9,'Rosa'],[31,'Azul Claro']],['Areia',[11,'Branco'],[32,'Bordô']],['Treino',[25,'Preto'],[51,'Marrom']],['Vestidos',[4,'Azul Marinho']]]
  let ai=true,sets=featured
  const match=id=>pieces.find(x=>x.id===id)
  const label=i=>outfit.length===1?'Vestido':labels[i]
@@ -22,8 +22,8 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   render()
  }
  function choices(i){
-  const matches=ai?pieces.slice(outfit.length===1?8:i*4,outfit.length===1?10:i*4+4).map(x=>data[x.id]):list.filter(p=>groups[i].test(p.title))
-  const html=matches.map(p=>'<button class="cartline" data-choose="'+p.id+'" data-slot="'+i+'">'+img(p,ai?match(p.id).shade:undefined)+'<span>'+p.name+'<small>'+p.brand+' · '+money(p.price)+'</small></span>'+icon('plus')+'</button>').join('')
+  const matches=ai?pieces.filter(x=>x.group===(outfit.length===1?3:i+1)).sort((a,b)=>Number(b.num>10)-Number(a.num>10)).map(x=>data[x.id]):list.filter(p=>groups[i].test(p.title))
+  const html=matches.map(p=>'<button class="cartline" data-choose="'+p.id+'" data-slot="'+i+'">'+img(p,ai?match(p.id).shade:undefined)+'<span>'+p.name+'<small>'+(ai?match(p.id).shade+' · '+(match(p.id).num>10?'Nova · ':''):p.brand+' · ')+money(p.price)+'</small></span>'+icon('plus')+'</button>').join('')
   sheet(label(i),html)
  }
  function photo(i){
@@ -123,7 +123,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   accepts:(p,shade)=>match(p.id)?.shade===shade||groups.some(group=>group.test(p.title)),
   tryOn(p,shade,fit){
    const real=match(p.id)?.shade===shade
-   const dress=real&&match(p.id).num>=9
+   const dress=real&&match(p.id).group===3
    const i=dress?0:groups.findIndex(group=>group.test(p.title))
    if(i<0)return
    if(ai!==real||dress||outfit.length===1){

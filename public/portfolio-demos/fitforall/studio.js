@@ -218,14 +218,19 @@ export function studio({colors,icon}){
      const low=plates[0],cut=[616,676,610,643,626][current-1]
      // Keep the tank hem above the lower layer, including loose edges.
      const tank=trials[0]===4
+     const black=trials[0]===15,pink=trials[0]===14
+     // Separate the longer tops from the neutral base by their fabric colors.
+     const end=cut+(black?218:tank?210:pink?90:12)
      for(let y=cut-28;y<height;y++){
       const start=y*width*4
-      if(y>cut+(tank?210:12)){
+      if(y>end){
        work.data.set(low.subarray(start),start);break
       }
       for(let i=start;i<start+width*4;i+=4){
        const side=Math.min(1,Math.abs((i-start)/4-width/2)/145)
        let alpha=ease((y-cut+9+side*side*14)/18)
+       if(black)alpha*=ease((original[i]-75)/15)
+       if(pink)alpha*=1-ease((original[i+2]-original[i+1]-6)/9)*ease((original[i]-145)/38)
        if(tank)alpha*=1-ease((original[i]-original[i+1]-52)/29)*ease((original[i+2]-original[i+1]+14)/20)
        for(let c=i;c<i+3;c++)work.data[c]+=alpha*(low[c]-original[c])
       }
