@@ -32,7 +32,21 @@
 .emptyStatus svg{width:14px;height:14px;flex-shrink:0}
 .preview{color:#825417;background:#f8edcf;border-radius:4px;padding:4px 8px;font-weight:700}
 .content,.reportContent,.skeletonContent{display:grid;gap:10px;min-width:0}
-.headerActions button:first-child{min-width:128px;justify-content:center}
+.headerActions button:nth-child(2){min-width:128px;justify-content:center}
+.headerActions .visitPreference{padding:1px 10px;min-width:205px;text-align:left;font-size:12px;line-height:1.3;background:transparent;border-color:transparent}
+.headerActions .visitPreference:hover{background:#ffffff80;box-shadow:none;transform:none}
+.headerActions .visitPreference:disabled{cursor:default;opacity:1}
+.visitPreference small{display:block;font-size:10.5px;color:#47616b;font-weight:500}
+.visitPreference small[data-error=true]{color:#94381f}
+.switchTrack{flex:none;display:flex;align-items:center;padding:3px;width:32px;height:18px;border-radius:10px;background:#617983;transition:background .18s}
+.switchTrack::before{content:"";width:12px;height:12px;border-radius:50%;background:white;box-shadow:0 1px 3px #06273454;transition:transform .18s}
+.visitPreference[aria-checked=true] .switchTrack{background:#087a76}
+.visitPreference[aria-checked=true] .switchTrack::before{transform:translateX(14px)}
+.visitPreference[aria-checked=true] small[data-error=false]{color:#08635f}
+@media(max-width:1100px){.intro>div:first-child{display:block}}
+@media(max-width:830px){.intro{align-items:start;flex-direction:column;gap:8px}.headerActions{width:100%}.headerActions .visitPreference{margin-right:auto;padding-left:0}}
+@media(max-width:540px){.headerActions .visitPreference{width:100%;min-height:40px}.headerActions button:not(.visitPreference){flex:1;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.switchTrack::before{transition:none}}
 .loadingPanel{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;color:#144a57;font-size:12px;flex:1;max-width:500px;animation:noticeIn .18s ease-out}
 .loadingPanel>span{font-variant-numeric:tabular-nums;color:#46646c;font-size:11px}
 .loadStages{display:grid;grid-column:1/-1;grid-template-columns:repeat(3,1fr);gap:5px}

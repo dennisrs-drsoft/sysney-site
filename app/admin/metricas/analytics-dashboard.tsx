@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import styles from "./analytics.module.css";
 
 type Rank = { name: string; value: number };
@@ -269,6 +269,67 @@ function exportReport(report:Report) {
   const a=document.createElement("a");a.href=url;a.download=`sysney-audiencia-${report.period.end}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
+const optOutKey = "sysney-analytics-optout";
+const preferenceEvent = "sysney:analytics-preference";
+
+function watchPreference(update: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === optOutKey || event.key === null) update();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("pageshow", update);
+  window.addEventListener(preferenceEvent, update);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("pageshow", update);
+    window.removeEventListener(preferenceEvent, update);
+  };
+}
+
+function readPreference() {
+  if ((navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl ||
+      navigator.doNotTrack === "1" || (window as Window & { doNotTrack?: string }).doNotTrack === "1") return "privacy";
+  try {
+    return localStorage.getItem(optOutKey) === "1" ? "ignored" : "included";
+  } catch {
+    return "unavailable";
+  }
+}
+
+function VisitPreference() {
+  const state = useSyncExternalStore(watchPreference, readPreference, () => "loading" as const);
+  const [failed, setFailed] = useState(false);
+  const ignored = state === "ignored" || state === "privacy";
+  const hint = failed ? "Não foi possível salvar. Tente novamente."
+    : state === "privacy" ? "Proteção do navegador ativa"
+    : state === "unavailable" ? "Armazenamento bloqueado"
+    : state === "loading" ? "Neste navegador"
+    : ignored ? "Ativo neste navegador" : "Desativado neste navegador";
+
+  function toggle() {
+    try {
+      if (ignored) localStorage.removeItem(optOutKey);
+      else localStorage.setItem(optOutKey, "1");
+      if (readPreference() !== (ignored ? "included" : "ignored")) {
+        setFailed(true);
+        return;
+      }
+      setFailed(false);
+      window.dispatchEvent(new Event(preferenceEvent));
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return <button type="button" className={styles.visitPreference} role="switch" aria-checked={ignored}
+    aria-label="Ignorar meus acessos" aria-describedby="visit-preference-state"
+    disabled={state !== "included" && state !== "ignored"} onClick={toggle}
+    title="Vale para todas as páginas da SYSNEY abertas neste navegador. Os acessos anteriores são preservados.">
+    <span className={styles.switchTrack} aria-hidden="true"/>
+    <span>Ignorar meus acessos<small id="visit-preference-state" role="status" data-error={failed}>{hint}</small></span>
+  </button>;
+}
+
 export default function AnalyticsDashboard() {
   const [days,setDays]=useState(30),[page,setPage]=useState(""),[source,setSource]=useState(""),[device,setDevice]=useState(""),[refresh,setRefresh]=useState(0);
   const [report,setReport]=useState<Report|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
@@ -339,7 +400,14 @@ export default function AnalyticsDashboard() {
       <a href="/admin"><Icon type="arrow"/> Administração</a>
     </header>
     <main className={styles.main}>
-      <div className={styles.intro}><div><h1>Audiência do site</h1><p>Visitas, projetos e interesse comercial.</p></div><div className={styles.headerActions}><button className={loading?styles.refreshBusy:undefined} onClick={()=>setRefresh(n=>n+1)} disabled={loading}><Icon type="refresh"/> {loading?"Atualizando":"Atualizar"}</button><button className={styles.primary} disabled={!report||loading} onClick={()=>report&&exportReport(report)}><Icon type="download"/> Exportar CSV</button></div></div>
+      <div className={styles.intro}>
+        <div><h1>Audiência do site</h1><p>Visitas, projetos e interesse comercial.</p></div>
+        <div className={styles.headerActions}>
+          <VisitPreference/>
+          <button className={loading?styles.refreshBusy:undefined} onClick={()=>setRefresh(n=>n+1)} disabled={loading}><Icon type="refresh"/> {loading?"Atualizando":"Atualizar"}</button>
+          <button className={styles.primary} disabled={!report||loading} onClick={()=>report&&exportReport(report)}><Icon type="download"/> Exportar CSV</button>
+        </div>
+      </div>
       <div className={styles.filterBar}><div className={styles.period} aria-label="Período">{[[1,"Hoje"],[7,"7 dias"],[30,"30 dias"],[90,"90 dias"]].map(([value,label])=><button key={value} aria-pressed={days===value} onClick={()=>setDays(Number(value))}>{label}</button>)}</div>
         <div className={styles.selects}><label><span>Página</span><select aria-label="Página" value={page} onChange={e=>setPage(e.target.value)}><option value="">Todas as páginas</option>{report?.options.pages.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label><label><span>Origem</span><select aria-label="Origem" value={source} onChange={e=>setSource(e.target.value)}><option value="">Todas as origens</option>{report?.options.sources.map(x=><option key={x}>{x}</option>)}</select></label><label><span>Dispositivo</span><select aria-label="Dispositivo" value={device} onChange={e=>setDevice(e.target.value)}><option value="">Todos</option>{report?.options.devices.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label></div></div>
       {!error && <div className={styles.status} aria-live="polite">{report?.preview&&<span className={styles.preview}>Prévia local · dados de teste</span>}<span>{report? `${dayLabel(report.period.start)} a ${dayLabel(report.period.end)} · horário de Brasília`:"Preparando a primeira consulta"}</span>{report?.truncated&&<span>Limite de registros atingido. Reduza o período.</span>}{s?.sessions===0&&!loading&&<span className={styles.emptyStatus}><Icon type="chart"/> Sem visitas neste recorte. As métricas aparecem quando novas visitas são registradas.</span>}</div>}
