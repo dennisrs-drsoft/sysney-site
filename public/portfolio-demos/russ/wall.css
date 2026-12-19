@@ -30,16 +30,16 @@ body{isolation:isolate}
 @media(prefers-reduced-motion:reduce){.spray{display:none}}
 .spray .margin-ink{mask-image:linear-gradient(to right,black 16%,#000c 28%,#0003 40%,transparent 65%)}
 #signature{height:122svh;position:relative;pointer-events:none}
-.sign-stage{position:sticky;top:max(76px,17svh);height:62svh;display:grid;place-items:center;overflow:hidden}
+.sign-stage{position:sticky;top:max(76px,10svh);height:78svh;display:grid;place-items:center;overflow:hidden}
 .sign-stage>*{display:block;width:min(88vw,107svh,1250px);height:auto;grid-area:1/1}
-.sign-stage img{mix-blend-mode:screen}
+.sign-stage img{mix-blend-mode:screen;mask-image:linear-gradient(to bottom,transparent 0%,black 7%,black 92%,transparent 100%)}
 #signature.ready:not(.static) img,#signature:not(.ready) canvas,#signature.static canvas{visibility:hidden}
-#signature.static{height:65svh}
+#signature.static{height:78svh}
 footer.inner{min-height:100px}
 @media(max-width:690px){
  #signature{height:109svh}
  .sign-stage>*{width:132vw}
- .sign-stage{grid-template-columns:100%;height:52svh;top:22svh}
- #signature.static{height:52svh}
+ .sign-stage{grid-template-columns:100%;height:64svh;top:16svh}
+ #signature.static{height:64svh}
 }
-@media(prefers-reduced-motion:reduce){#signature{height:64svh}}
+@media(prefers-reduced-motion:reduce){#signature{height:78svh}}

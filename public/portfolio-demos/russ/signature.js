@@ -26,20 +26,25 @@ function path(){
  }
  return points
 }
+// Reserve transparent space for the spray beyond the mark's original 600 × 337 frame.
+const width=600,height=337,padding=48,canvasHeight=height+padding*2
 function context(canvas=document.createElement('canvas')){
- canvas.width=1200;canvas.height=674
+ canvas.width=width*2;canvas.height=canvasHeight*2
  const g=canvas.getContext('2d')
  g.scale(2,2)
+ g.translate(0,padding)
  return g
 }
+function drawLayer(dst,src){dst.drawImage(src.canvas,0,-padding,width,canvasHeight)}
+function clearLayer(g){g.clearRect(0,-padding,width,canvasHeight)}
 function painter(section,tip){
  const points=path(),g=context(section.querySelector('canvas'))
  const mask=context(),spray=context(),source=context(),stencil=context()
  // Use the original signature as a stencil to preserve its brush edges.
- source.drawImage(section.querySelector('img'),0,0,600,337)
- const pixels=source.getImageData(0,0,1200,674),data=pixels.data
+ source.drawImage(section.querySelector('img'),0,0,width,height)
+ const pixels=source.getImageData(0,0,width*2,canvasHeight*2),data=pixels.data
  for(let i=0;i<data.length;i+=4){
-  const crown=i<1200*326*4 && (i/4)%1200<728
+  const crown=i<width*2*(326+padding*2)*4 && (i/4)%(width*2)<728
   data[i+3]=(data[i]-25)*1.13
   data[i]=crown?221:255;data[i+1]=crown?255:249;data[i+2]=crown?33:235
  }
@@ -73,20 +78,20 @@ function painter(section,tip){
  function rewind(n){
   if(!checkpoint||n<checkpoint.n||n-checkpoint.n>160){
    count=0
-   spray.clearRect(0,0,600,337);mask.clearRect(0,0,600,337)
+   clearLayer(spray);clearLayer(mask)
    const prefix=Math.max(0,n-90)
    while(count<prefix)paint(count++)
    checkpoint??={mask:context(),spray:context()}
    checkpoint.n=count
    for(const [dst,src] of [[checkpoint.mask,mask],[checkpoint.spray,spray]]){
     dst.globalCompositeOperation='copy'
-    dst.drawImage(src.canvas,0,0,600,337)
+    drawLayer(dst,src)
    }
   }else{
    count=checkpoint.n
    for(const [dst,src] of [[mask,checkpoint.mask],[spray,checkpoint.spray]]){
     dst.save();dst.globalCompositeOperation='copy';dst.globalAlpha=1
-    dst.drawImage(src.canvas,0,0,600,337);dst.restore()
+    drawLayer(dst,src);dst.restore()
    }
   }
  }
@@ -99,14 +104,14 @@ function painter(section,tip){
    }else burst=now
    while(count<n)paint(count++)
    stencil.globalCompositeOperation='copy'
-   stencil.drawImage(source.canvas,0,0,600,337)
+   drawLayer(stencil,source)
    stencil.globalCompositeOperation='destination-in'
-   stencil.drawImage(mask.canvas,0,0,600,337)
+   drawLayer(stencil,mask)
   }else if(!n)return false
-  g.clearRect(0,0,600,337)
+  clearLayer(g)
   if(!n)return false
-  g.drawImage(spray.canvas,0,0,600,337)
-  g.drawImage(stencil.canvas,0,0,600,337)
+  drawLayer(g,spray)
+  drawLayer(g,stencil)
   const age=(now-burst)/360
   if(age>=1)return false
   const {x,y,color}=points[n-1],r=41+age*24

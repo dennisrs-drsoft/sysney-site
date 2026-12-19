@@ -164,14 +164,14 @@ footer{flex-wrap:wrap;font-size:14px}footer div{gap:16px}
 
 
 .shot{position:relative;aspect-ratio:272/364;overflow:hidden;background:#151515}
-.shot img{position:absolute;height:auto;max-width:none;transform:none}
+.shot img{display:block;width:100%;height:100%;object-fit:contain;transform:none}
 
 
 
 
 #artist .portrait{min-height:0;aspect-ratio:auto;display:grid;place-items:center;background:#dedcd6;padding:50px 0}
 .portrait .shot{width:min(72%,380px);rotate:-4deg;translate:0 var(--offset,0%);outline:12px solid white;box-shadow:0 14px 30px #0003}
-.portrait:after{content:'';position:absolute;width:30%;height:35px;top:calc(50% - min(24vw,254px) - 23px);background:#f91778da;rotate:4deg}
+.portrait:after{content:'';position:absolute;width:30%;height:35px;top:calc(50% - min(24vw,190px) - 23px);background:#f91778da;rotate:4deg}
 .miami{padding:110px 0;border-bottom:1px solid var(--line)}
 .miamihead{display:flex;align-items:center;justify-content:space-between;gap:30px;margin:24px 0 48px}
 .miamihead h2{font-size:clamp(84px,11vw,180px)}
@@ -185,5 +185,8 @@ footer{flex-wrap:wrap;font-size:14px}footer div{gap:16px}
 @media(min-width:861px) and (max-width:1100px){nav{gap:15px;margin:0}.tools{gap:14px}}
 
 
-.shot img{inset:0;width:100%;height:100%;object-fit:cover}
+.shot:has(.russ-miami-exposicao){aspect-ratio:873/870}
+.shot:has(.russ-miami-vendidas){aspect-ratio:870/872}
+.shot:has(.russ-wynwood-pintura){aspect-ratio:498/702}
+.shot:has(.russ-wynwood-retrato){aspect-ratio:496/837}
 #sysney-demo{position:fixed;right:8px;bottom:6px;z-index:10000;max-width:calc(100% - 16px);padding:5px 9px;border-radius:6px;background:#121514ed;color:#fff;font:500 11px/1.4 system-ui;letter-spacing:normal;text-transform:none}#sysney-demo a{color:inherit;text-decoration:underline;text-underline-offset:2px}#sysney-demo a:focus-visible{outline:2px solid white;outline-offset:2px}
