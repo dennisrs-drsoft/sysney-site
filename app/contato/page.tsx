@@ -119,7 +119,7 @@ export default async function ContatoPage({ searchParams }: Props) {
             </div>
 
             {enviado && (
-              <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-800">
+              <div data-analytics-success className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-800">
                 <p className="font-black">Contato enviado com sucesso.</p>
                 <p className="mt-1 text-sm">
                   Recebemos sua mensagem e retornaremos em breve.

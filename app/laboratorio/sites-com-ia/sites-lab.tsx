@@ -36,7 +36,7 @@ function PortfolioDemos() {
         <p>Explore {portfolioDemos.length} experiências criadas pela SYSNEY para diferentes segmentos. Abra os sites para conhecer as demonstrações e propostas conceituais de design.</p>
       </div>
       <div className="sl-demo-grid">
-        {portfolioDemos.map(demo => <a className="sl-demo-card" key={demo.slug} href={`/portfolio/${demo.slug}`} aria-label={`Abrir demonstração de ${demo.name} — ${demo.category}`}>
+        {portfolioDemos.map(demo => <a className="sl-demo-card" data-analytics-project={demo.slug} key={demo.slug} href={`/portfolio/${demo.slug}`} aria-label={`Abrir demonstração de ${demo.name} — ${demo.category}`}>
           <div className="sl-demo-window">
             <BrowserBar title={demo.name} />
             <Image src={"preview" in demo ? demo.preview : `/portfolio-previews/${demo.slug}.webp`} width={960} height={600} alt={`Página inicial da demonstração ${demo.name}`} sizes="(max-width: 599px) 88vw, (max-width: 1099px) 44vw, 23vw" loading="eager" fetchPriority="low" />
@@ -718,7 +718,7 @@ export default function SitesLab() {
         }}><Image src="/sysney-cisne.svg" alt="" width={475} height={575} priority /></button>
         <span id="sl-projects" className="sl-gallery-anchor" aria-hidden="true" />
         <div className="sl-floating-projects" aria-label="Projetos desenvolvidos pela SYSNEY">
-          {galleryProjects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${wingPositions[i]}`} data-demo={project.demoSlug} data-wing-front={project.name === "SYSNEY" ? "true" : undefined} key={project.name} style={{zIndex: 3 + wingPositions[i]}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
+          {galleryProjects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${wingPositions[i]}`} data-demo={project.demoSlug} data-analytics-project={project.demoSlug || project.name} data-wing-front={project.name === "SYSNEY" ? "true" : undefined} key={project.name} style={{zIndex: 3 + wingPositions[i]}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
             <BrowserBar title={project.name} />
             <Image src={project.src} alt={`Prévia do projeto ${project.name}`} width={project.width} height={project.height} priority={!project.demo} loading={project.demo ? "eager" : undefined} fetchPriority={project.demo ? "low" : undefined} sizes="(max-width: 500px) 48vw, (max-width: 900px) 33vw, (max-width: 1600px) 26vw, 23vw" />
             <div className="sl-window-caption"><strong>{project.name}</strong><span>{project.action} ↗</span></div>
@@ -733,7 +733,7 @@ export default function SitesLab() {
 
     <section id="sl-content" className="sl-clients sl-wrap">
       <div className="sl-section-heading"><h2>Grandes marcas.<br /><em>Relações de verdade.</em></h2><p>A SYSNEY desenvolve o SISBlink para quem vende moda no atacado. Veja como a identidade de dois dos nossos clientes aparece na plataforma.</p></div>
-      <div className="sl-client-cases">{[projects[4], projects[3]].map(project => <button className="sl-client-case" key={project.name} type="button" onClick={event => explain(project,event.currentTarget)} aria-haspopup="dialog" aria-label={`Conhecer o ambiente SISBlink da ${project.name}`}>
+      <div className="sl-client-cases">{[projects[4], projects[3]].map(project => <button className="sl-client-case" data-analytics-project={project.name} key={project.name} type="button" onClick={event => explain(project,event.currentTarget)} aria-haspopup="dialog" aria-label={`Conhecer o ambiente SISBlink da ${project.name}`}>
         <BrowserBar title={project.name} />
         <Image src={project.src} alt="" width={project.width} height={project.height} sizes="(max-width:759px) 88vw, 44vw" />
       </button>)}</div>
@@ -820,7 +820,7 @@ export default function SitesLab() {
         </div>;
       })}
     </div><h2>O próximo projeto<br />pode ser <em>o seu.</em></h2><p>Conte o que sua empresa faz.<br />Vamos encontrar a melhor forma de mostrar.</p><Link className="sl-button" href={contact}>Vamos criar seu site <Arrow /></Link><div className="sl-footer-line"><Link href="/">SYSNEY Informática</Link><span>Experiência que dá forma ao próximo passo.</span><a href="#">Voltar ao início <Arrow /></a></div></div></footer>
-    <dialog ref={dialog} className="sl-case-dialog" aria-labelledby="sl-case-name" onCancel={event => { event.preventDefault(); moveDialog(true); }} onClick={event => { if (event.target === event.currentTarget) moveDialog(true); }}>
+    <dialog ref={dialog} className="sl-case-dialog" data-analytics-modal={selected.demoSlug || selected.name} aria-labelledby="sl-case-name" onCancel={event => { event.preventDefault(); moveDialog(true); }} onClick={event => { if (event.target === event.currentTarget) moveDialog(true); }}>
       <div className="sl-case-content">
         <button type="button" className="sl-case-close" onClick={() => moveDialog(true)} autoFocus>Fechar ×</button>
         <Image src={selected.src} alt={`Tela de ${selected.name}`} width={selected.width} height={selected.height} sizes="(max-width:759px) 90vw, 760px" />

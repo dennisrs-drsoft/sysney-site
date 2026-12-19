@@ -91,3 +91,5 @@
   .sidebar nav,.group:last-child { grid-template-columns:minmax(0,1fr); }
   .pageHeading { flex-wrap:wrap; }
 }
+
+.analyticsLink{display:flex;align-items:center;gap:11px;padding:9px 12px;min-height:42px;border-radius:11px;color:#b8cce3;font-size:12px;text-decoration:none}.analyticsLink svg{color:#87acd4;flex-shrink:0}.analyticsLink:hover{color:white;background:#ffffff0b}

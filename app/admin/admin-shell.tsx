@@ -6,6 +6,7 @@ import styles from "./admin-shell.module.css";
 import {MensagemAdmin} from "./dialogos-admin";
 
 const icons: Record<string, string> = {
+  analytics: "M3 3v18h18M7 17v-4m5 4V9m5 8V5",
   "visao-geral": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   cobrancas: "M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2M7 14h3m4 0h3m-10 4h3",
   aprovacoes: "m9 12 2 2 4-4M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z",
@@ -39,7 +40,7 @@ export function AdminShell<T extends string>({children, empresa, regime, secao, 
       <nav aria-label="Administração" id="menu-admin">{groups.map(group=><div className={styles.group} key={group.label}><p>{group.label}</p>{group.ids.map(id=>{
         const item=secoes.find(s=>s.id===id); if(!item)return null;
         return <button key={id} aria-current={secao===id?"page":undefined} onClick={()=>{onSecao(item.id);setMenu(false);window.scrollTo({top:0});requestAnimationFrame(()=>document.getElementById("conteudo-admin")?.focus({preventScroll:true}));}}><Icon name={id}/><span>{item.label}</span>{secao===id && <span className={styles.activeDot}/>}</button>;
-      })}</div>)}</nav>
+      })}</div>)}<div className={styles.group}><p>Inteligência comercial</p><a className={styles.analyticsLink} href="/admin/metricas" onClick={()=>setMenu(false)}><Icon name="analytics"/><span>Audiência do site</span></a></div></nav>
       <div className={styles.sidebarFooter}><div className={styles.avatar}>AD</div><div><strong>Administração</strong><small>Área privada · {empresa.toUpperCase()}</small></div><a href="/.auth/logout?post_logout_redirect_uri=/" aria-label="Sair da administração" title="Sair"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M9 5H4v14h5m5-14 7 7-7 7m-5-7h12"/></svg></a></div>
     </aside>
     <div className={styles.workspace}>
