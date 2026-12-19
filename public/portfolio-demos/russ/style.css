@@ -13,8 +13,8 @@ header .inner,nav,.tools,.langs,.contact,.meta,.cta,.pager,.bar,#filters,#layout
 header .inner,.bar,.caption,footer{justify-content:space-between}
 header .inner{height:92px;font-size:15px;font-weight:600;transition:height .3s}
 header.small .inner{height:72px}
-.logo{display:block;width:154px;height:84px;object-fit:contain;margin-left:-24px;mix-blend-mode:lighten}
-header.small .logo{height:68px}
+.logo{display:block;width:84px;height:76px;object-fit:contain;margin-left:-8px}
+header.small .logo{height:62px}
 nav{gap:clamp(24px,3vw,64px);margin-left:5vw}
 nav svg,footer svg,.underline svg{width:15px;height:15px}
 .tools{gap:2.6vw}
@@ -136,7 +136,7 @@ textarea{resize:vertical}
 @media(min-width:1820px){.pager{right:0}.art{width:57%}}
 @media(max-width:1050px){
 .inner{width:91%}nav{gap:20px;margin:0}.langs{gap:9px}.tools{gap:18px}.pager{right:-5%}
-.logo{width:134px;margin-left:-17px}
+.logo{width:76px;margin-left:-6px}
 header .inner{font-size:14px}
 .lead .meta{font-size:10px;gap:10px}
 .hero .inner{min-height:62vw}
@@ -145,7 +145,7 @@ h1{font-size:12.8vw}
 #grid{grid-template-columns:1fr 1fr}
 }
 @media(max-width:860px){
-header .inner,header.small .inner{height:72px}.logo{height:65px;width:115px}
+header .inner,header.small .inner{height:72px}.logo{height:57px;width:55px;margin-left:0}
 nav{display:none}.open nav{display:flex;position:absolute;inset:100% 0 auto;flex-direction:column;gap:24px;background:#111;padding:28px 0;font-size:18px;border-top:1px solid #555}
 #menu{display:block}#menu svg{width:28px;height:28px}
 #artist{grid-template-columns:1fr}.portrait{aspect-ratio:1.15}.portrait>img{object-fit:contain;background:#d1d1d1}

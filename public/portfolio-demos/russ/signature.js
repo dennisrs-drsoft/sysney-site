@@ -1,66 +1,57 @@
-// Each gesture follows the original mark in its own 600 x 337 coordinate space.
+// Gesture paths trace the new Russ mark in its proportionate 600 × 712 coordinate space.
+const pink='#ff087e',lime='#dfff18',white='#fff9ee'
 const strokes=[
- ['M159 185 Q135 232 118 287',14],
- ['M109 215 C166 185 221 177 228 194 S168 229 121 246 Q177 252 225 265',15],
- ['M256 185 Q213 292 246 266 Q281 245 302 179 L280 269',14],
- ['M370 201 L385 170 C369 161 295 209 323 213 Q413 224 377 237 L282 287',15],
- ['M455 198 L469 165 C445 167 379 207 406 211 Q503 219 463 237 L367 282',15],
- ['M238 101 L245 153 Q291 142 344 148 L350 100',9],
- ['M242 141 Q294 131 345 137',8],
- ['M244 91 L271 115 286 78 M299 78 L314 115 344 86',8],
- ['M244 160 Q295 151 346 157',7],
- ['M230 66 a8 8 0 1 1 -.1 0',6],
- ['M292 39 a9 9 0 1 1 -.1 0',6],
- ['M356 62 a8 8 0 1 1 -.1 0',6]
+ ['M14 455 C150 350 362 298 487 309 C552 312 590 336 570 379 Q552 412 473 450 Q319 530 144 595 Q91 620 67 632',43,pink],
+ ['M42 484 C151 385 379 325 505 334 Q567 337 557 365 Q519 408 429 453 L145 587 Q270 592 400 631 Q486 660 561 701',42,white],
+ ['M130 597 Q245 615 377 650 Q467 674 519 702',25,lime],
+ ['M139 253 L170 351 M491 203 L470 318',25,lime],
+ ['M156 220 L247 292 L302 145 M313 145 L379 274 L467 175',28,white],
+ ['M165 241 L247 305 L303 169 M323 168 L379 291 L466 195',12,lime],
+ ['M122 131 a45 45 0 1 1 0 90 a45 45 0 1 1 0 -90',25,pink],
+ ['M303 27 a43 43 0 1 1 0 86 a43 43 0 1 1 0 -86',30,pink],
+ ['M495 83 a45 45 0 1 1 0 90 a45 45 0 1 1 0 -90',25,pink],
 ]
 function path(){
  const points=[]
- for(const [d,r] of strokes){
+ for(const [d,r,color] of strokes){
   const p=document.createElementNS('http://www.w3.org/2000/svg','path')
   p.setAttribute('d',d)
   const length=p.getTotalLength()
-  for(let i=0;i<=Math.ceil(length/2);i++){
-   const {x,y}=p.getPointAtLength(i*2)
-   points.push({x,y,r,color:y<163&&x<364?'#ddff21':'#fff9eb'})
+  for(let i=0;i<=Math.ceil(length/3);i++){
+   const {x,y}=p.getPointAtLength(i*3)
+   points.push({x,y,r,color})
   }
  }
  return points
 }
-// Reserve transparent space for the spray beyond the mark's original 600 × 337 frame.
-const width=600,height=337,padding=48,canvasHeight=height+padding*2
+// Transparent margins leave room for the spray on all four sides of the new mark.
+const width=600,height=712,padding=84,canvasWidth=width+padding*2,canvasHeight=height+padding*2
 function context(canvas=document.createElement('canvas')){
- canvas.width=width*2;canvas.height=canvasHeight*2
+ canvas.width=canvasWidth*2;canvas.height=canvasHeight*2
  const g=canvas.getContext('2d')
  g.scale(2,2)
- g.translate(0,padding)
+ g.translate(padding,padding)
  return g
 }
-function drawLayer(dst,src){dst.drawImage(src.canvas,0,-padding,width,canvasHeight)}
-function clearLayer(g){g.clearRect(0,-padding,width,canvasHeight)}
+function drawLayer(dst,src){dst.drawImage(src.canvas,-padding,-padding,canvasWidth,canvasHeight)}
+function clearLayer(g){g.clearRect(-padding,-padding,canvasWidth,canvasHeight)}
 function painter(section,tip){
  const points=path(),g=context(section.querySelector('canvas'))
  const mask=context(),spray=context(),source=context(),stencil=context()
- // Use the original signature as a stencil to preserve its brush edges.
+ // The supplied logo is the stencil itself, preserving every original pigment and brush edge.
  source.drawImage(section.querySelector('img'),0,0,width,height)
- const pixels=source.getImageData(0,0,width*2,canvasHeight*2),data=pixels.data
- for(let i=0;i<data.length;i+=4){
-  const crown=i<width*2*(326+padding*2)*4 && (i/4)%(width*2)<728
-  data[i+3]=(data[i]-25)*1.13
-  data[i]=crown?221:255;data[i+1]=crown?255:249;data[i+2]=crown?33:235
- }
- source.putImageData(pixels,0,0)
  let count=0,burst=-Infinity
  function paint(i){
   const {x,y,r,color}=points[i]
   let seed=i*74747+1997
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   mask.beginPath();mask.arc(x,y,r+1,0,Math.PI*2);mask.fill()
-  const size=r*(3+random())
-  spray.globalAlpha=.16
+  const size=r*(2.2+random()*.6)
+  spray.globalAlpha=.12
   spray.drawImage(tip(color),x-size/2,y-size/2,size,size)
   spray.fillStyle=color
-  for(let j=0;j<9;j++){
-   const a=random()*Math.PI*2,radius=r*(.35+random()**2*2.4)
+  for(let j=0;j<6;j++){
+   const a=random()*Math.PI*2,radius=r*(.42+random()**2*1.2)
    spray.globalAlpha=.2+.75*random()
    spray.beginPath()
    spray.arc(x+radius*Math.cos(a),y+radius*Math.sin(a),.22+random()**9*1.25,0,Math.PI*2)
@@ -111,7 +102,11 @@ function painter(section,tip){
   clearLayer(g)
   if(!n)return false
   drawLayer(g,spray)
-  drawLayer(g,stencil)
+  // Resolve the whole supplied mark at the end, including tiny brush tips outside the gesture paths.
+  const reveal=Math.max(0,Math.min(1,(progress-.91)/.09))
+  if(reveal<1){g.globalAlpha=1-reveal;drawLayer(g,stencil)}
+  if(reveal>0){g.globalAlpha=reveal;drawLayer(g,source)}
+  g.globalAlpha=1
   const age=(now-burst)/360
   if(age>=1)return false
   const {x,y,color}=points[n-1],r=41+age*24
