@@ -33,7 +33,7 @@ function PortfolioDemos() {
     <div className="sl-wrap">
       <div className="sl-section-heading">
         <h2>Explore outras<br /><em>possibilidades.</em></h2>
-        <p>Oito experiências criadas pela SYSNEY para diferentes segmentos. Abra os sites e experimente como cada negócio pode se apresentar e atender seus visitantes. São marcas e operações fictícias de demonstração.</p>
+        <p>Explore {portfolioDemos.length} experiências criadas pela SYSNEY para diferentes segmentos. Abra os sites para conhecer as demonstrações e propostas conceituais de design.</p>
       </div>
       <div className="sl-demo-grid">
         {portfolioDemos.map(demo => <a className="sl-demo-card" key={demo.slug} href={`/portfolio/${demo.slug}`} aria-label={`Abrir demonstração de ${demo.name} — ${demo.category}`}>
@@ -62,7 +62,7 @@ const demonstrationProjects: WingProject[] = portfolioDemos.map(demo => ({
   width: 960,
   height: 600,
   href: `/portfolio/${demo.slug}`,
-  description: `${demo.description} Projeto fictício para demonstrar a experiência criada pela SYSNEY.`,
+  description: `${demo.description} ${"conceptual" in demo ? "Proposta não oficial, sem vínculo comercial declarado com o artista." : "Projeto fictício para demonstrar a experiência criada pela SYSNEY."}`,
   color: "tech",
   demo: true,
   demoSlug: demo.slug,
@@ -720,7 +720,7 @@ export default function SitesLab() {
         <div className="sl-floating-projects" aria-label="Projetos desenvolvidos pela SYSNEY">
           {galleryProjects.map((project, i) => <button type="button" className={`sl-floating-project sl-floating-${wingPositions[i]}`} data-demo={project.demoSlug} data-wing-front={project.name === "SYSNEY" ? "true" : undefined} key={project.name} style={{zIndex: 3 + wingPositions[i]}} onClick={event => explain(project, event.currentTarget)} aria-haspopup="dialog" aria-label={`Sobre o projeto ${project.name}`}>
             <BrowserBar title={project.name} />
-            <Image src={project.src} alt={`Site ${project.name} desenvolvido pela SYSNEY`} width={project.width} height={project.height} priority={!project.demo} loading={project.demo ? "eager" : undefined} fetchPriority={project.demo ? "low" : undefined} sizes="(max-width: 500px) 48vw, (max-width: 900px) 33vw, (max-width: 1600px) 26vw, 23vw" />
+            <Image src={project.src} alt={`Prévia do projeto ${project.name}`} width={project.width} height={project.height} priority={!project.demo} loading={project.demo ? "eager" : undefined} fetchPriority={project.demo ? "low" : undefined} sizes="(max-width: 500px) 48vw, (max-width: 900px) 33vw, (max-width: 1600px) 26vw, 23vw" />
             <div className="sl-window-caption"><strong>{project.name}</strong><span>{project.action} ↗</span></div>
           </button>)}
         </div>

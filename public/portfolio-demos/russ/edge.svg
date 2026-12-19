@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+<defs><filter id="brush" x="-80%" width="260%" y="-25%" height="150%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".029 .062" numOctaves="5" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="240" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+<g fill="white" filter="url(#brush)"><path d="M225 -120L166 80 115 170 125 197 80 293 151 246 100 351 118 360 75 470 135 415 88 523 148 480 106 624 156 572 62 820 98 806 59 913 111 890 63 1120H460V-120Z"/>
+<path d="M36 513L142 285 119 360ZM28 903L117 649 89 787ZM56 204L205 -20 154 101ZM7 990L98 838 81 898Z"/></g>
+<path fill="white" d="M300 0H1000V1000H300Z"/></svg>
