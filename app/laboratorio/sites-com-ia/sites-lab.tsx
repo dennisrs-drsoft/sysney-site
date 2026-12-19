@@ -62,7 +62,7 @@ const demonstrationProjects: WingProject[] = portfolioDemos.map(demo => ({
   width: 960,
   height: 600,
   href: `/portfolio/${demo.slug}`,
-  description: `${demo.description} ${"conceptual" in demo ? "Proposta não oficial, sem vínculo comercial declarado com o artista." : "Projeto fictício para demonstrar a experiência criada pela SYSNEY."}`,
+  description: `${demo.description} ${demo.slug === "fitforall" ? "Proposta independente, sem vendas ou pedidos reais." : "conceptual" in demo ? "Proposta não oficial, sem vínculo comercial declarado com o artista." : "Projeto fictício para demonstrar a experiência criada pela SYSNEY."}`,
   color: "tech",
   demo: true,
   demoSlug: demo.slug,
