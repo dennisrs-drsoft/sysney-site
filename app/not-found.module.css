@@ -100,11 +100,11 @@
 .center em {
   margin-inline-start: .08em;
   white-space: nowrap;
-  font-family: Fraunces, Georgia, serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-weight: 400;
   font-style: italic;
   color: var(--aqua);
-  letter-spacing: -.05em;
+  letter-spacing: -.028em;
 }
 .center p {
   width: min(90%, 46ch);
