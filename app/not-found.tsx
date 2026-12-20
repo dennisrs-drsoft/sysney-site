@@ -92,14 +92,11 @@ function Beacon() {
     <g mask="url(#reflection)">
       <g transform={mirror}>
         <use href="#digits" opacity=".72"/>
+        <use href="#lake-orbit" className={styles.orbit}/>
         <g filter="url(#water-ripple)">
           <use href="#lake-swan"/>
         </g>
       </g>
-    </g>
-    {/* Keep the moving light visible beyond the fade at the far edge of the orbit. */}
-    <g transform={mirror} opacity=".64">
-      <use href="#lake-orbit" className={styles.orbit}/>
     </g>
     <g className={styles.ripples} fill="none" stroke="#a0faff">
       <ellipse cx="400" cy="303" rx="86" ry="6"/>
