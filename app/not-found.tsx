@@ -45,6 +45,8 @@ function Lake() {
 }
 
 function Beacon() {
+  // Mirror about the waterline at y=302, foreshortened by perspective.
+  const mirror = "translate(0 302) scale(1 -.42) translate(0 -302)";
   return <svg className={styles.beacon} viewBox="0 0 800 410" aria-hidden="true">
     <defs>
       <linearGradient id="ice" x1=".1" y1="0" x2=".47" y2="1">
@@ -71,12 +73,13 @@ function Beacon() {
         <circle cx="400" cy="175" r="120" fill="none" stroke="#adfaff" strokeOpacity=".38" strokeWidth="1"/>
         <circle cx="400" cy="175" r="131" fill="none" stroke="#afffff" strokeOpacity=".22"/>
       </g>
+      <g id="lake-orbit">
+        <circle cx="400" cy="175" r="127" stroke="#d2ffff" strokeWidth="3" strokeDasharray="56 742" strokeLinecap="round" fill="none"/>
+        <circle cx="527" cy="175" r="4" fill="white"/>
+      </g>
     </defs>
     <use href="#digits"/>
-    <g className={styles.orbit}>
-      <circle cx="400" cy="175" r="127" stroke="#d2ffff" strokeWidth="3" strokeDasharray="56 742" strokeLinecap="round" fill="none"/>
-      <circle cx="527" cy="175" r="4" fill="white"/>
-    </g>
+    <use href="#lake-orbit" className={styles.orbit}/>
     {/* Slight optical offset to balance the neck on the right. */}
     <g className={styles.swan}>
       <g id="lake-swan" transform="translate(238.85 74.76) scale(.34)" fill="url(#feather)">
@@ -86,14 +89,17 @@ function Beacon() {
         </g>
       </g>
     </g>
-    {/* Mirror about the waterline at y=302, foreshortened by perspective. */}
     <g mask="url(#reflection)">
-      <g transform="translate(0 302) scale(1 -.42) translate(0 -302)">
+      <g transform={mirror}>
         <use href="#digits" opacity=".72"/>
         <g filter="url(#water-ripple)">
           <use href="#lake-swan"/>
         </g>
       </g>
+    </g>
+    {/* Keep the moving light visible beyond the fade at the far edge of the orbit. */}
+    <g transform={mirror} opacity=".64">
+      <use href="#lake-orbit" className={styles.orbit}/>
     </g>
     <g className={styles.ripples} fill="none" stroke="#a0faff">
       <ellipse cx="400" cy="303" rx="86" ry="6"/>
