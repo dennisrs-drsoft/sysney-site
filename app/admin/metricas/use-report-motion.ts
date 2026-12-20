@@ -51,21 +51,22 @@ function assemble(root: HTMLElement, previous: Slot[], direction: number) {
   cards.forEach((card, i) => {
     const tile = next[i];
     if (!tile.w || !tile.h) return;
-    const delay = Math.min(i, 5) * 24;
+    const delay = Math.min(i, 5) * 36;
+    if (direction) animations.push(pulse(card));
     const origin = origins[i] ?? { x:0, y:0, w:bounds.width, h:bounds.height };
     // On stacked screens limit travel to the visible part of the report.
     const inset = origins[i] ? .015 : 0;
-    const sx = compact ? (direction ? 1 : .96) : (1 - 2 * inset) * origin.w / tile.w;
-    const sy = compact ? (direction ? 1 : .88) : (1 - 2 * inset) * origin.h / tile.h;
+    const sx = compact ? (direction ? .975 : .96) : (1 - 2 * inset) * origin.w / tile.w;
+    const sy = compact ? (direction ? .975 : .88) : (1 - 2 * inset) * origin.h / tile.h;
     const dx = compact ? (direction ? direction * Math.min(120, tile.w * .28) : tile.w * .02) : origin.x + inset * origin.w - tile.x;
     const dy = compact ? Math.max(-34, Math.min(34, origin.y - tile.y)) : origin.y + inset * origin.h - tile.y;
     animations.push(card.animate([
       { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`, opacity: origins[i] ? .74 : .25 },
       { transform: "none", opacity: 1 }
-    ], { duration: compact ? 320 : 455, delay, easing:ease, fill:"backwards" }));
+    ], { duration: compact ? 490 : 610, delay, easing:ease, fill:"backwards" }));
     for (const child of card.children) {
       animations.push(child.animate([{ opacity:0 }, { opacity:1 }],
-        { duration:220, delay:delay + (compact ? 100 : 190), easing:"ease-out", fill:"backwards" }));
+        { duration:340, delay:delay + (compact ? 125 : 225), easing:"ease-out", fill:"backwards" }));
     }
   });
   const clear = () => { delete root.dataset.assembling; };
@@ -83,6 +84,62 @@ function watchLayout(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
+export function useSlidingIndicator<T extends HTMLElement>(selected: string | number, ready = true) {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const nav = ref.current;
+    const button = nav?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!nav || !button) return;
+    const position = () => {
+      nav.style.setProperty("--tab-x", button.offsetLeft + "px");
+      nav.style.setProperty("--tab-y", button.offsetTop + "px");
+      nav.style.setProperty("--tab-w", button.offsetWidth + "px");
+      nav.style.setProperty("--tab-h", button.offsetHeight + "px");
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(nav);
+    for (const item of nav.children) observer.observe(item);
+    return () => observer.disconnect();
+  }, [selected, ready]);
+  return ref;
+}
+
+export function nudgeArrow(button: HTMLButtonElement, direction: number) {
+  if (reduced()) return;
+  button.querySelector("svg")?.animate([
+    { translate: "0", scale: "1" },
+    { translate: direction * 4 + "px", scale: ".84", offset: .32 },
+    { translate: -direction + "px", scale: "1.08", offset: .7 },
+    { translate: "0", scale: "1" },
+  ], { duration: 420, easing: "ease-out" });
+}
+
+function pulse(card: HTMLElement) {
+  return card.animate([
+    { boxShadow: "inset 0 0 0 0 transparent" },
+    { boxShadow: "inset 0 0 0 2px #30c6bd85, inset 0 0 28px #30c6bd24", offset: .35 },
+    { boxShadow: "inset 0 0 0 0 transparent" },
+  ], { duration: 620, easing: "ease-out", composite: "add" });
+}
+
+export function usePagePulse(ref: React.RefObject<HTMLElement | null>, page: number) {
+  const previous = useRef(page);
+  useLayoutEffect(() => {
+    const direction = Math.sign(page - previous.current);
+    previous.current = page;
+    const body = ref.current;
+    const card = body?.closest("section");
+    if (!body || !card || !direction || reduced()) return;
+    const light = pulse(card);
+    const content = body.animate([
+      { transform: "translateX(" + direction * 12 + "px) scale(.98)", opacity: .45 },
+      { transform: "none", opacity: 1 },
+    ], { duration: 480, easing: "cubic-bezier(.2,.75,.25,1)" });
+    return () => { light.cancel(); content.cancel(); };
+  }, [ref, page]);
+}
+
 export function useReportMotion<T extends string>(initial: T, ready: boolean) {
   const compact = useSyncExternalStore(watchLayout, () => matchMedia(compactQuery).matches, () => false);
   const [target, request] = useState({tab:initial, index:0});
@@ -95,26 +152,10 @@ export function useReportMotion<T extends string>(initial: T, ready: boolean) {
     if (reduced()) render(next);
   }
   const reportRef = useRef<HTMLDivElement>(null);
-  const navRef = useRef<HTMLElement>(null);
+  const navRef = useSlidingIndicator<HTMLElement>(selected, ready);
   const previous = useRef<Slot[]>([]);
   const direction = useRef(0);
 
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    const button = nav?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!nav || !button) return;
-    const position = () => {
-      nav.style.setProperty("--tab-x", button.offsetLeft + "px");
-      nav.style.setProperty("--tab-y", button.offsetTop + "px");
-      nav.style.setProperty("--tab-w", button.offsetWidth + "px");
-      nav.style.setProperty("--tab-h", button.offsetHeight + "px");
-    };
-    position();
-    const observer = new ResizeObserver(position);
-    observer.observe(nav);
-    observer.observe(button);
-    return () => observer.disconnect();
-  }, [selected, ready]);
 
   useLayoutEffect(() => {
     const root = reportRef.current;

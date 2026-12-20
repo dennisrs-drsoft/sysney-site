@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useReportMotion } from "./use-report-motion";
+import { requestReport, SessionExpired } from "./report-request";
+import { FilterCombo } from "./filter-combo";
+import { nudgeArrow, usePagePulse, useReportMotion, useSlidingIndicator } from "./use-report-motion";
 import styles from "./analytics.module.css";
 
 type Rank = { name: string; value: number };
@@ -55,13 +57,13 @@ function CountingValue({value,formatter}:{value:number;formatter:(value:number)=
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const animate=(now:number)=>{
       started??=now;
-      const progress=reduced||value===0?1:Math.min(1,(now-started)/700);
-      setCurrent(Math.round(value*(1-(1-progress)**3)));
+      const progress=reduced||value===0?1:Math.min(1,(now-started)/1350);
+      setCurrent(Math.round(value*(1-(1-progress)**2)));
       if(progress<1)frame=requestAnimationFrame(animate);
     };
     if (reduced || value === 0) return;
     const timer = window.setTimeout(() => { frame=requestAnimationFrame(animate); },
-      numberRef.current?.closest("[data-assembling]") ? 225 : 0);
+      numberRef.current?.closest("[data-assembling]") ? 290 : 0);
     return ()=>{window.clearTimeout(timer);cancelAnimationFrame(frame);};
   },[value]);
   return <span ref={numberRef} className={styles.animatedValue}><span aria-hidden="true">{formatter(current)}</span><span className={styles.srOnly}>{formatter(value)}</span></span>;
@@ -128,7 +130,7 @@ function Trend({ report }: { report: Report }) {
       <path className={styles.plotLine} d={line} fill="none" stroke="url(#audience-line)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>
       {selected!==null&&points[index]&&<line x1={points[index][0]} x2={points[index][0]} y1="8" y2={bottom} stroke="#bdedef" strokeOpacity=".45" strokeDasharray="3 4"/>}
       {points.map(([x,y], i) => <g key={rows[i].name}>
-        <circle style={{animationDelay:`${225+i/Math.max(1,rows.length-1)*600}ms`}} cx={x} cy={y} r={index===i ? 5 : 2.5} fill={index===i?"#fff":"#70e7dc"} opacity={rows.length>40&&index!==i?.4:1}/>
+        <circle style={{animationDelay:`${330+i/Math.max(1,rows.length-1)*1280}ms`}} cx={x} cy={y} r={index===i ? 5 : 2.5} fill={index===i?"#fff":"#70e7dc"} opacity={rows.length>40&&index!==i?.4:1}/>
         {(i===0 || i===rows.length-1 || (i%interval===0 && right-x>46)) &&
           <text x={x} y={height-3} fontSize="11" fill="#bcd8df" textAnchor="middle">{dayLabel(rows[i].name)}</text>}
         <rect x={x-step/2} y="0" width={step} height={height} fill="transparent" onPointerEnter={()=>setSelected(i)} onPointerDown={()=>setSelected(i)}/>
@@ -146,6 +148,7 @@ function usePanelPages(count: number, limit: number, overview: boolean, title: s
   const pages = Math.max(1, Math.ceil(count / capacity));
   const index = Math.min(page, pages - 1);
   const start = index * capacity;
+  usePagePulse(ref, index);
 
   useLayoutEffect(() => {
     const body = ref.current;
@@ -165,9 +168,9 @@ function usePanelPages(count: number, limit: number, overview: boolean, title: s
   }, [count, limit, overview]);
 
   const pager = !overview && pages > 1 && <div className={styles.pager}>
-    <button aria-label={`Anterior em ${title}`} disabled={!index} onClick={() => setPage(index - 1)}><Icon type="arrow"/></button>
+    <button aria-label={`Anterior em ${title}`} disabled={!index} onClick={e => { nudgeArrow(e.currentTarget, -1); setPage(index - 1); }}><Icon type="arrow"/></button>
     <span aria-live="polite">{index + 1}/{pages}</span>
-    <button aria-label={`Próxima em ${title}`} disabled={index === pages - 1} onClick={() => setPage(index + 1)}><Icon type="arrow"/></button>
+    <button aria-label={`Próxima em ${title}`} disabled={index === pages - 1} onClick={e => { nudgeArrow(e.currentTarget, 1); setPage(index + 1); }}><Icon type="arrow"/></button>
   </div>;
   return { ref, start, end: start + capacity, pager };
 }
@@ -210,7 +213,7 @@ function VisitHistory({report,compact}:{report:Report;compact:boolean}) {
   const {visits,period,filters}=report;
   const [entries,setEntries]=useState(visits?.items ?? []);
   const [chosen,setChosen]=useState<number|null>(null);
-  const [failed,setFailed]=useState(false);
+  const [failed,setFailed]=useState<"session" | "retry" | null>(null);
   const listTitle="Histórico de visitas";
   const {ref,start,end,pager}=usePanelPages(visits?.total ?? 0,6,false,listTitle);
   const active=chosen!==null && chosen>=start && chosen<end ? chosen : start;
@@ -229,13 +232,11 @@ function VisitHistory({report,compact}:{report:Report;compact:boolean}) {
       historyOffset:String(entries.length),historyUntil:String(visits.until)});
     async function nextBatch(){
       try {
-        const response=await fetch("/api/admin/analytics?"+query,{cache:"no-store",signal:controller.signal});
-        if(!response.ok) throw Error();
-        const data:HistoryBatch=(await response.json()).visits;
+        const data:HistoryBatch=(await requestReport(query,controller.signal)).visits;
         if(data.until!==visits?.until || data.offset!==entries.length || !data.items.length) throw Error();
         if(!controller.signal.aborted) setEntries(old=>old.concat(data.items));
-      } catch {
-        if(!controller.signal.aborted) setFailed(true);
+      } catch (error) {
+        if(!controller.signal.aborted) setFailed(error instanceof SessionExpired ? "session" : "retry");
       }
     }
     void nextBatch();
@@ -249,7 +250,7 @@ function VisitHistory({report,compact}:{report:Report;compact:boolean}) {
       <div ref={ref} className={styles.visitList} aria-label={listTitle}>
         {!visits ? <p className={styles.emptySmall}>Histórico indisponível nesta versão do relatório.</p>
         : !visits.total ? <p className={styles.emptySmall}>Nenhuma visita neste período com os filtros atuais.</p>
-        : pending ? <p role="status" className={styles.emptySmall}>{failed ? <>Atualize o painel ou <button className={styles.textButton} onClick={()=>setFailed(false)}>tente novamente</button>.</> : "Carregando visitas…"}</p>
+        : pending ? <p role="status" className={styles.emptySmall}>{failed === "session" ? <a className={styles.textButton} href="/admin/metricas">Entrar novamente</a> : failed ? <>Atualize o painel ou <button className={styles.textButton} onClick={()=>setFailed(null)}>tente novamente</button>.</> : "Carregando visitas…"}</p>
         : entries.slice(start,end).map((visit,i)=>{
           const index=start+i;
           const entry=visit.pages[0].path;
@@ -490,8 +491,9 @@ export default function AnalyticsDashboard() {
     };
   }, [showFilters]);
   const [days,setDays]=useState(30),[page,setPage]=useState(""),[source,setSource]=useState(""),[device,setDevice]=useState(""),[refresh,setRefresh]=useState(0);
-  const [report,setReport]=useState<Report|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
+  const [report,setReport]=useState<Report|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState<Error|null>(null);
   const [progress,setProgress]=useState<LoadProgress|null>(0);
+  const periodRef = useSlidingIndicator<HTMLDivElement>(days);
   const reportViews = [
     {id:"overview",label:"Visão geral",icon:"chart"},
     {id:"content",label:"Páginas e projetos",icon:"pages"},
@@ -538,14 +540,11 @@ export default function AnalyticsDashboard() {
     let completionFrame=0;
     let feedbackTimer:ReturnType<typeof setTimeout>|undefined;
     async function load(){
-      setLoading(true);setError("");setProgress(0);
+      setLoading(true);setError(null);setProgress(0);
       const started=performance.now();
       try{
         const query=new URLSearchParams({days:String(days),page,source,device});
-        const response=await fetch(`/api/admin/analytics?${query}`,{cache:"no-store",signal:controller.signal});
-        if(!response.ok)throw Error(response.status===401?"Entre novamente na administração.":"O armazenamento de métricas está temporariamente indisponível.");
-        setProgress(1);
-        const next:Report=await response.json();
+        const next:Report=await requestReport(query,controller.signal,()=>setProgress(1));
         if(controller.signal.aborted)return;
         setProgress(2);
         setReport(next);
@@ -556,7 +555,7 @@ export default function AnalyticsDashboard() {
         });
       }catch(e){
         if(!controller.signal.aborted){
-          setError(e instanceof Error?e.message:"Não foi possível carregar os dados.");
+          setError(e instanceof Error ? e : new Error("Não foi possível carregar os dados."));
           setProgress(null);
         }
       }
@@ -564,6 +563,12 @@ export default function AnalyticsDashboard() {
     }
     void load();return ()=>{controller.abort();cancelAnimationFrame(completionFrame);clearTimeout(feedbackTimer);};
   },[days,page,source,device,refresh]);
+  useEffect(() => {
+    if (!error || error instanceof SessionExpired) return;
+    const retry = () => setRefresh(n => n + 1);
+    window.addEventListener("online", retry, {once:true});
+    return () => window.removeEventListener("online", retry);
+  }, [error]);
   const s=report?.summary;
   const metrics=s?[
     {label:"Visitas",value:s.sessions,caption:"Sessões de navegação",icon:"users"},
@@ -654,15 +659,28 @@ export default function AnalyticsDashboard() {
         <div><h1>Audiência do site</h1><p>Visitas, projetos e interesse comercial.</p></div>
         <div className={styles.headerActions}>
           <VisitPreference/>
-          <button aria-label={loading?"Atualizando":"Atualizar"} title="Atualizar" className={loading?styles.refreshBusy:undefined} onClick={()=>setRefresh(n=>n+1)} disabled={loading}><Icon type="refresh"/><span>{loading?"Atualizando":"Atualizar"}</span></button>
-          <button aria-label="Exportar CSV" title="Exportar CSV" className={styles.primary} disabled={!report||loading} onClick={()=>report&&exportReport(report)}><Icon type="download"/><span>Exportar CSV</span></button>
+          <button aria-label={loading?"Atualizando":"Atualizar"} aria-busy={loading} className={progress!==null?styles.refreshBusy:undefined} onClick={()=>setRefresh(n=>n+1)} disabled={loading}><Icon type="refresh"/><span>{loading?"Atualizando":"Atualizar"}</span></button>
+          <button aria-label="Exportar CSV" title="Exportar CSV" className={styles.primary} disabled={!report||loading||!!error} onClick={()=>report&&exportReport(report)}><Icon type="download"/><span>Exportar CSV</span></button>
         </div>
       </div>
-      <div ref={filterBar} className={styles.filterBar} onKeyDown={e=>{if(showFilters && e.key==="Escape"){setShowFilters(false);document.getElementById("toggle-filters")?.focus();}}}><div className={styles.period} aria-label="Período">{[[1,"Hoje"],[7,"7 dias"],[30,"30 dias"],[90,"90 dias"]].map(([value,label])=><button key={value} aria-pressed={days===value} onClick={()=>{select(selected);setDays(Number(value));}}>{label}</button>)}</div>
+      <div ref={filterBar} className={styles.filterBar} onKeyDown={e=>{if(showFilters && e.key==="Escape"){setShowFilters(false);document.getElementById("toggle-filters")?.focus();}}}><div ref={periodRef} role="group" className={styles.period} aria-label="Período">{[[1,"Hoje"],[7,"7 dias"],[30,"30 dias"],[90,"90 dias"]].map(([value,label])=><button key={value} aria-pressed={days===value} onClick={()=>{select(selected);setDays(Number(value));}}>{label}</button>)}</div>
         <button id="toggle-filters" className={styles.filterToggle} type="button" aria-controls="audience-filters" aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}>Filtros{[page,source,device].some(Boolean)?" ("+[page,source,device].filter(Boolean).length+")":""}</button>
-        <div id="audience-filters" className={styles.selects} data-open={showFilters}><label><span>Página</span><select aria-label="Página" value={page} onChange={e=>{select(selected);setPage(e.target.value);}}><option value="">Todas as páginas</option>{report?.options.pages.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label><label><span>Origem</span><select aria-label="Origem" value={source} onChange={e=>{select(selected);setSource(e.target.value);}}><option value="">Todas as origens</option>{report?.options.sources.map(x=><option key={x}>{x}</option>)}</select></label><label><span>Dispositivo</span><select aria-label="Dispositivo" value={device} onChange={e=>{select(selected);setDevice(e.target.value);}}><option value="">Todos</option>{report?.options.devices.map(x=><option key={x} value={x}>{display(x)}</option>)}</select></label></div></div>
+        <div id="audience-filters" className={styles.selects} data-open={showFilters}>
+          <FilterCombo label="Página" all="Todas as páginas" value={page} options={report?.options.pages ?? []}
+            format={display} onChange={value => { select(selected); setPage(value); }}/>
+          <FilterCombo label="Origem" all="Todas as origens" value={source} options={report?.options.sources ?? []}
+            onChange={value => { select(selected); setSource(value); }}/>
+          <FilterCombo label="Dispositivo" all="Todos" value={device} options={report?.options.devices ?? []}
+            format={display} onChange={value => { select(selected); setDevice(value); }}/>
+        </div>
+      </div>
       {!error && <div className={styles.status} aria-live="polite">{report?.preview&&<span className={styles.preview}>Prévia local · dados de teste</span>}<span>{report? `${dayLabel(report.period.start)} a ${dayLabel(report.period.end)} · horário de Brasília`:"Preparando a primeira consulta"}</span>{report?.truncated&&<span>Limite de registros atingido. Reduza o período.</span>}{s?.sessions===0&&!loading&&<span className={styles.emptyStatus}><Icon type="chart"/> Sem visitas neste recorte. As métricas aparecem quando novas visitas são registradas.</span>}</div>}
-      {error&&<div role="alert" className={styles.error}><p>{error}</p><button onClick={()=>setRefresh(n=>n+1)}>Tentar novamente</button></div>}
+      {error && <div role="alert" className={styles.error}>
+        <p>{error.message}{report && " Exibindo a última consulta."}</p>
+        {error instanceof SessionExpired
+          ? <a href="/admin/metricas">Entrar novamente</a>
+          : <button onClick={()=>setRefresh(n=>n+1)}>Tentar novamente</button>}
+      </div>}
       {!report&&loading&&<div aria-label="Carregando métricas" className={styles.skeletonContent}><div className={styles.skeletonGrid}>{Array.from({length:6},(_,i)=><div key={i} className={styles.skeleton}/>)}</div><div className={styles.heroGrid}>{Array.from({length:3},(_,i)=><div key={i} className={`${styles.skeleton} ${styles.chartSkeleton}`}/>)}</div></div>}
       {report&&s&&<MotionRevision.Provider value={report.generatedAt}><div className={styles.content} aria-busy={loading}>
         <div className={styles.metrics}>{metrics.map(({label,value,caption,icon,formatter},i)=><section className={styles.kpi} key={label} style={{"--delay":`${i*35}ms`} as React.CSSProperties}><div><span>{label}</span><Icon type={icon}/></div><strong><AnimatedNumber value={value} formatter={formatter}/></strong><small>{caption}</small></section>)}</div>
@@ -670,9 +688,9 @@ export default function AnalyticsDashboard() {
           {reportViews.map((item,i)=><button aria-label={item.label} id={`analytics-view-${item.id}`} key={item.id} aria-pressed={selected===item.id} aria-controls="analytics-report-content" onClick={()=>select(item.id)}><Icon type={item.icon}/><span>{item.label}</span><span className={styles.shortLabel}>{["Resumo","Páginas","Cliques","Origem","Acessos","Histórico"][i]}</span></button>)}
         </nav>
         {compact && tiles.length>1 && <div className={styles.cardNav} aria-label="Cartões da aba" role="group">
-          <button aria-label="Cartão anterior" disabled={card===0} onClick={()=>select(view,card-1)}><Icon type="arrow"/></button>
+          <button aria-label="Cartão anterior" disabled={card===0} onClick={e=>{nudgeArrow(e.currentTarget, -1);select(view,card-1);}}><Icon type="arrow"/></button>
           <span aria-live="polite">{card+1} de {tiles.length} <span className={styles.hint}>· Deslize para navegar</span></span>
-          <button aria-label="Próximo cartão" disabled={card+1>=tiles.length} onClick={()=>select(view,card+1)}><Icon type="arrow"/></button>
+          <button aria-label="Próximo cartão" disabled={card+1>=tiles.length} onClick={e=>{nudgeArrow(e.currentTarget, 1);select(view,card+1);}}><Icon type="arrow"/></button>
         </div>}
         <div ref={reportRef} {...swipe} id="analytics-report-content" className={styles.reportContent} data-view={view} key={view+card} aria-label={reportViews.find(item=>item.id===view)?.label}>
           {compact ? tiles[card] : groups.map(({layout,tiles}, i) =>
