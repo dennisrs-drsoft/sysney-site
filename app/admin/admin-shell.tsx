@@ -7,6 +7,7 @@ import {MensagemAdmin} from "./dialogos-admin";
 
 const icons: Record<string, string> = {
   analytics: "M3 3v18h18M7 17v-4m5 4V9m5 8V5",
+  resultados: "M3 3v18h18M7 17v-4m5 4V9m5 8V5",
   "visao-geral": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   cobrancas: "M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2M7 14h3m4 0h3m-10 4h3",
   aprovacoes: "m9 12 2 2 4-4M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z",
@@ -21,7 +22,7 @@ function Icon({ name }: { name: string }) {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name] || icons.documentos}/></svg>;
 }
 const groups = [
-  { label: "Visão do negócio", ids: ["visao-geral", "cobrancas", "acompanhamento"] },
+  { label: "Visão do negócio", ids: ["visao-geral", "resultados", "cobrancas", "acompanhamento"] },
   { label: "Operação financeira", ids: ["ordens-servico", "atp-fiscal", "nova-emissao", "aprovacoes", "emails"] },
   { label: "Cadastros e integrações", ids: ["clientes", "documentos", "historico-inter", "historico-fiscal", "regularizacao", "nfse-nacional"] },
 ];
@@ -31,8 +32,9 @@ export function AdminShell<T extends string>({children, empresa, regime, secao, 
   secoes: {id: T; label: string}[]; onEmpresa: (id:"drsoft"|"sysney")=>void; onSecao:(id:T)=>void; aviso:string;onFecharAviso:()=>void;
 }) {
   const [menu, setMenu] = useState(false);
+  const dados = ["resultados","visao-geral","historico-inter","historico-fiscal","clientes","documentos","acompanhamento","cobrancas","ordens-servico","atp-fiscal","regularizacao","emails"].includes(secao);
   const titulo = secoes.find(s=>s.id===secao)?.label;
-  return <div className={styles.shell}>
+  return <div className={`${styles.shell} ${dados ? styles.dataMode : ""}`}>
     <a href="#conteudo-admin" className={styles.skip}>Pular para o conteúdo</a>
     <aside className={`${styles.sidebar} ${menu ? styles.open : ""}`}>
       <div className={styles.brand}><Image src="/logo.png" alt="SYSNEY Informática" width={56} height={56} priority/><div><strong>SYSNEY<span>Financeiro</span></strong><small>GESTÃO DE SERVIÇOS</small></div></div>

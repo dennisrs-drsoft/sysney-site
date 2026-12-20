@@ -1,6 +1,8 @@
 "use client";
 
 import { FinanceSelect, FinanceDate } from "../design-system/finance-fields";
+import dadosStyles from "./dados-financeiros.module.css";
+import {FinanceNumber,FinanceStats,FinancePager,useFinanceRows} from "./dados-financeiros";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { dataBr, hojeBrasil, moeda, pago, situacao, type Cobranca, type Empresa, type Plano } from "@/lib/cobrancas";
 import {MensagemAdmin} from "./dialogos-admin";
@@ -84,7 +86,10 @@ export function Cobrancas({ empresa, clientes }: { empresa: Empresa; clientes: C
   ], "Vencimento", undefined, c => c.competencia + " " + c.nota);
   const planos = dados?.planos || [];
 
-  return <div className="space-y-5">
+  const [pagina,setPagina]=useState(1);
+  const {ref:tabelaRef,count:porPagina}=useFinanceRows(94,1,10);
+  const paginas=Math.max(1,Math.ceil(visiveis.length/porPagina)),atual=Math.min(pagina,paginas);
+  return <div className={`${dadosStyles.recurrence} space-y-5`}>
     <section className="rounded-3xl bg-[#071b30] p-6 text-white sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div><p className="text-xs font-bold uppercase tracking-widest text-cyan-300">Cobranças mensais · {empresa.toUpperCase()}</p>
@@ -93,7 +98,7 @@ export function Cobrancas({ empresa, clientes }: { empresa: Empresa; clientes: C
         <button className={button} onClick={() => setNovo(!novo)}>{novo ? "Fechar cadastro" : "Cadastrar mensalidade"}</button>
       </div>
     </section>
-    <p className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">Os envios da fila aceitos pelo SendGrid aparecem automaticamente aqui; isso não confirma entrega ou leitura. Registrar envio manual não envia e-mail; registrar pagamento não consulta o banco.</p>
+    <details className={dadosStyles.shortcuts}><summary>Integração e confirmações de envio e pagamento</summary><p className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">Os envios da fila aceitos pelo SendGrid aparecem automaticamente aqui; isso não confirma entrega ou leitura. Registrar envio manual não envia e-mail; registrar pagamento não consulta o banco.</p></details>
     <MensagemAdmin mensagem={erro} aoFechar={()=>setErro("")} titulo="Não foi possível concluir a operação" subtitulo="Confira o motivo e consulte os registros salvos" tom="erro" acao={()=>void carregar()} rotuloAcao="Atualizar acompanhamento" observacao="Atualizar apenas consulta os registros; não repete um pagamento, envio ou alteração."/>
     <MensagemAdmin mensagem={aviso} aoFechar={()=>setAviso("")} titulo="Registro salvo" subtitulo="Histórico de acompanhamento atualizado"/>
     {novo && <form onSubmit={criarPlano} className="rounded-3xl border border-slate-200 bg-white p-6">
@@ -116,16 +121,17 @@ export function Cobrancas({ empresa, clientes }: { empresa: Empresa; clientes: C
         <button className={`${button} self-end`} disabled={!remotos.length}>{ocupado ? "Salvando..." : "Salvar mensalidade"}</button>
       </fieldset>
     </form>}
-    <div className="grid gap-3 sm:grid-cols-3">
-      {[{ titulo: "Pendentes de envio", lista: enviar, tipo: "envio", texto: "Prazo de envio já chegou" }, { titulo: "Atrasadas", lista: atrasadas, tipo: "atraso", texto: moeda(atrasadas.reduce((s,c) => s + c.centavos - pago(c), 0)) + " em aberto" }, { titulo: "Sem confirmação", lista: confirmar, tipo: "recebimento", texto: "Recebimento ainda não registrado" }].map(card => <button key={card.tipo} onClick={() => setFiltro(card.tipo)} className={`rounded-2xl border p-5 text-left ${filtro === card.tipo ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}><span className="text-sm font-semibold text-slate-600">{card.titulo}</span><strong className="mt-2 block text-3xl text-slate-950">{loading && !dados ? "…" : card.lista.length}</strong><span className="mt-2 block text-xs text-slate-500">{card.texto} · todas as competências</span></button>)}
-    </div>
+    <FinanceStats recolherNoCelular>
+      {[{ titulo: "Pendentes de envio", lista: enviar, tipo: "envio", texto: "Prazo de envio já chegou" }, { titulo: "Atrasadas", lista: atrasadas, tipo: "atraso", texto: moeda(atrasadas.reduce((s,c) => s + c.centavos - pago(c), 0)) + " em aberto" }, { titulo: "Sem confirmação", lista: confirmar, tipo: "recebimento", texto: "Recebimento ainda não registrado" }].map(card => <button key={card.tipo} onClick={() => setFiltro(card.tipo)} className={dadosStyles.stat} aria-pressed={filtro===card.tipo}><span className="text-sm font-semibold text-slate-600">{card.titulo}</span><strong className="mt-2 block text-3xl text-slate-950">{loading && !dados ? "…" : <FinanceNumber valor={card.lista.length} dinheiro={false}/>}</strong><span className="mt-2 block text-xs text-slate-500">{card.texto} · todas as competências</span></button>)}
+    </FinanceStats>
     <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h3 className="text-xl font-black">Agenda de cobranças</h3><p className="mt-1 text-sm text-slate-500">{planos.length} mensalidade(s) cadastrada(s) · alertas atualizados a cada minuto enquanto o painel está aberto.</p></div>
         <div className="flex flex-wrap items-end gap-2"><label className={label}>Competência<FinanceDate label="Competência" type="month" required value={mes} onValueChange={novoValor => { if (novoValor) { setMes(novoValor); setFiltro("mes"); } }}/></label><button className={`${secondary} min-h-11`} onClick={() => setFiltro("mes")}>Ver mês</button><button className={`${secondary} min-h-11`} disabled={loading} onClick={() => void carregar()}>{loading ? "Carregando..." : "Atualizar"}</button></div>
       </div>
-      {visiveis.length === 0 ? <p className="my-8 rounded-xl bg-slate-50 p-6 text-center text-slate-600">{loading ? "Carregando cobranças..." : planos.length ? "Nenhuma cobrança neste filtro." : "Cadastre a primeira mensalidade para gerar a agenda por competência."}</p> : <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="border-b text-xs uppercase text-slate-500"><tr>{cabecalhos}</tr></thead><tbody>{visiveis.map(c => <tr key={c.id} className="border-b border-slate-100"><td className="px-3 py-4"><strong>{c.clienteNome}</strong><p className="mt-1 text-slate-500">{c.competencia.split("-").reverse().join("/")}</p></td><td className="px-3 py-4">{dataBr(c.envioPrevisto)}<p className="mt-1 text-xs text-slate-500">{primeiroEvento(c, "envio") ? `Enviado: ${dataBr(primeiroEvento(c, "envio")!.data)}` : "Envio não registrado"}</p></td><td className="px-3 py-4">{dataBr(c.vencimento)}</td><td className="px-3 py-4 font-bold">{moeda(c.centavos - pago(c))}<p className="mt-1 text-xs font-normal text-slate-500">Total: {moeda(c.centavos)}</p></td><td className="px-3 py-4"><span className={`rounded-full px-3 py-1 text-xs font-bold ${situacao(c,hoje) === "Atrasado" ? "bg-red-50 text-red-700" : situacao(c,hoje) === "Pago" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{situacao(c,hoje)}</span></td><td className="px-3 py-4"><button className={secondary} onClick={() => { setSelecionada(c.id); setAviso(""); }}>Acompanhar</button></td></tr>)}</tbody></table></div>}
+      {visiveis.length === 0 ? <p className="my-8 rounded-xl bg-slate-50 p-6 text-center text-slate-600">{loading ? "Carregando cobranças..." : planos.length ? "Nenhuma cobrança neste filtro." : "Cadastre a primeira mensalidade para gerar a agenda por competência."}</p> : <div ref={tabelaRef} className="mt-5 overflow-x-auto"><table className={`${dadosStyles.mobileTable} w-full min-w-[850px] text-left text-sm`}><thead className="border-b text-xs uppercase text-slate-500"><tr>{cabecalhos}</tr></thead><tbody>{visiveis.slice((atual-1)*porPagina,atual*porPagina).map(c => <tr key={c.id} className="border-b border-slate-100"><td data-label="Cliente / competência" className="px-3 py-4"><strong>{c.clienteNome}</strong><p className="mt-1 text-slate-500">{c.competencia.split("-").reverse().join("/")}</p></td><td data-label="Envio previsto / realizado" className="px-3 py-4">{dataBr(c.envioPrevisto)}<p className="mt-1 text-xs text-slate-500">{primeiroEvento(c, "envio") ? `Enviado: ${dataBr(primeiroEvento(c, "envio")!.data)}` : "Envio não registrado"}</p></td><td data-label="Vencimento" className="px-3 py-4">{dataBr(c.vencimento)}</td><td data-label="Saldo / total" className="px-3 py-4 font-bold">{moeda(c.centavos - pago(c))}<p className="mt-1 text-xs font-normal text-slate-500">Total: {moeda(c.centavos)}</p></td><td data-label="Situação" className="px-3 py-4"><span className={`rounded-full px-3 py-1 text-xs font-bold ${situacao(c,hoje) === "Atrasado" ? "bg-red-50 text-red-700" : situacao(c,hoje) === "Pago" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{situacao(c,hoje)}</span></td><td data-label="Ações" className="px-3 py-4"><button className={secondary} onClick={() => { setSelecionada(c.id); setAviso(""); }}>Acompanhar</button></td></tr>)}</tbody></table></div>}
     </section>
+    <FinancePager pagina={atual} total={paginas} onChange={setPagina} rotulo="agenda de cobranças"/>
     {selecionado && <Detalhe key={`${empresa}-${selecionado.id}`} empresa={empresa} c={selecionado} ocupado={ocupado || loading} hoje={hoje} salvar={salvar} fechar={() => setSelecionada(null)}/>}
     {selecionado && !selecionado.boleto && selecionado.persistida && <ConciliacaoPix empresa={empresa} key={`pix-${selecionado.id}`} c={selecionado} aoAtualizar={()=>void carregar()}/>}
   </div>;

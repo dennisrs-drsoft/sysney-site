@@ -2,6 +2,7 @@
 
 import { FinanceSelect, FinanceDate } from "../design-system/finance-fields";
 import { AdminShell } from "./admin-shell";
+import {FinancePager,useFinanceRows} from "./dados-financeiros";
 import { VisaoFinanceira } from "./visao-financeira";
 import { Cobrancas } from "./cobrancas";
 import { FilaCobrancas } from "./fila-cobrancas";
@@ -25,7 +26,7 @@ import {
 } from "react";
 
 type EmpresaId = "drsoft" | "sysney";
-type SecaoId = "visao-geral" | "nova-emissao" | "clientes" | "documentos" | "cobrancas" | "acompanhamento" | "emails" | "historico-inter" | "historico-fiscal" | "regularizacao" | "nfse-nacional" | "aprovacoes" | "ordens-servico" | "atp-fiscal";
+type SecaoId = "resultados" | "visao-geral" | "nova-emissao" | "clientes" | "documentos" | "cobrancas" | "acompanhamento" | "emails" | "historico-inter" | "historico-fiscal" | "regularizacao" | "nfse-nacional" | "aprovacoes" | "ordens-servico" | "atp-fiscal";
 
 type Cliente = {
   id: string;
@@ -88,6 +89,7 @@ const empresas = {
 >;
 
 const secoes: { id: SecaoId; label: string }[] = [
+  { id: "resultados", label: "Resultados e projeções" },
   { id: "visao-geral", label: "Visão geral" },
   { id: "cobrancas", label: "Fila de cobranças" },
   { id: "acompanhamento", label: "Acompanhamento e recorrências" },
@@ -179,6 +181,9 @@ function CadastroClientes({
   erroAtualizacao: string;
   atualizar: () => void;
 }) {
+  const [paginaCliente,setPaginaCliente]=useState(1);
+  const {ref:clientesRef,count:quantidadeClientes}=useFinanceRows(146,1,8);
+  const paginasClientes=Math.max(1,Math.ceil(clientes.length/quantidadeClientes)),paginaClienteAtual=Math.min(paginaCliente,paginasClientes);
   const [nome, setNome] = useState("");
   const [documento, setDocumento] = useState("");
   const [email, setEmail] = useState("");
@@ -298,8 +303,8 @@ function CadastroClientes({
             </p>
           </div>
         ) : (
-          <div className="mt-6 grid gap-3">
-            {clientes.map((cliente) => (
+          <div ref={clientesRef} className="mt-6 grid gap-3">
+            {clientes.slice((paginaClienteAtual-1)*quantidadeClientes,paginaClienteAtual*quantidadeClientes).map((cliente) => (
               <article
                 key={cliente.id}
                 className="rounded-2xl border border-slate-200 p-4 hover:border-blue-200 hover:bg-blue-50/30"
@@ -323,6 +328,7 @@ function CadastroClientes({
             ))}
           </div>
         )}
+        <FinancePager pagina={paginaClienteAtual} total={paginasClientes} onChange={setPaginaCliente} rotulo="clientes"/>
       </section>
     </div>
   );
@@ -600,6 +606,9 @@ function ListaRascunhos({
   rascunhos: Rascunho[];
   criar: () => void;
 }) {
+  const [pagina,setPagina]=useState(1);
+  const {ref:tabelaRef,count:quantidade}=useFinanceRows(88,1,10);
+  const paginas=Math.max(1,Math.ceil(rascunhos.length/quantidade)),atual=Math.min(pagina,paginas);
   return (
     <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -631,7 +640,7 @@ function ListaRascunhos({
           </p>
         </div>
       ) : (
-        <div className="mt-7 overflow-x-auto">
+        <div ref={tabelaRef} className="mt-7 overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs font-black uppercase tracking-[0.12em] text-slate-500">
@@ -643,7 +652,7 @@ function ListaRascunhos({
               </tr>
             </thead>
             <tbody>
-              {rascunhos.map((rascunho) => (
+              {rascunhos.slice((atual-1)*quantidade,atual*quantidade).map((rascunho) => (
                 <tr key={rascunho.id} className="border-b border-slate-100 last:border-0">
                   <td className="px-3 py-4">
                     <p className="font-black text-slate-900">
@@ -675,6 +684,7 @@ function ListaRascunhos({
           </table>
         </div>
       )}
+    <FinancePager pagina={atual} total={paginas} onChange={setPagina} rotulo="rascunhos"/>
     </section>
   );
 }
@@ -777,6 +787,8 @@ export function AdminDashboard() {
   let conteudo;
   if (secao === "aprovacoes") {
     conteudo = <Aprovacoes key={empresaId} empresa={empresaId} rascunhos={rascunhos.filter(r=>r.empresaId === empresaId)} />;
+  } else if (secao === "resultados") {
+    conteudo = <VisaoFinanceira key={`resultados-${empresaId}`} modo="resultados" empresa={empresaId} navegar={id=>setSecao(id)}/>;
   } else if (secao === "nfse-nacional") {
     conteudo = <><CertificadoFiscal key={empresaId} empresa={empresaId} /><NfseNacional empresa={empresaId} /></>;
   } else if (secao === "regularizacao") {

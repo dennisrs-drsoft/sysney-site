@@ -1,5 +1,8 @@
 "use client";
 import { FinanceSelect, FinanceDate } from "../design-system/finance-fields";
+import dadosStyles from "./dados-financeiros.module.css";
+import {etapasCobranca} from "@/lib/fluxo-cobranca";
+import {FinanceNumber,FinanceFilters,useFinanceRows} from "./dados-financeiros";
 import {useCallback,useEffect,useState} from "react";
 import {LaboratorioEmails,type EditorEmailProps} from "./laboratorio-emails";
 import type {EmailCobranca} from "@/lib/emails-cobranca";
@@ -20,14 +23,17 @@ export function FilaCobrancas(props:EditorEmailProps&{regularizacaoInicial?:bool
  const [aberta,setAberta]=useState<EmailCobranca|null>(null),[aviso,setAviso]=useState(""),[ocupado,setOcupado]=useState(false);
  const [carregada,setCarregada]=useState(false);
  const padrao:FiltrosFila={busca:"",situacao:"pendencias",inicio:"",fim:"",data:"vencimento"};
- const [filtros,setFiltros]=useState<FiltrosFila>({...padrao,situacao:props.regularizacaoInicial?"regularizacao":"pendencias"}),[pagina,setPagina]=useState(1),[tamanho,setTamanho]=useState(20),[tipoAviso,setTipoAviso]=useState<TipoAviso>("atraso");
+ const [filtros,setFiltros]=useState<FiltrosFila>({...padrao,situacao:props.regularizacaoInicial?"regularizacao":"pendencias"}),[pagina,setPagina]=useState(1),[tamanho,setTamanho]=useState(0),[tipoAviso,setTipoAviso]=useState<TipoAviso>("atraso");
+ const [visao,setVisao]=useState<"lista"|"andamento">("lista");
  const [etapaFiltro,setEtapaFiltro]=useState<EtapaCobranca|"">("");
  const hoje=hojeBrasil(),baseFiltrada=filtrarFila(cobrancas,filtros,hoje);
  const originais=new Map(emails.filter(e=>e.fluxo).map(e=>[e.fluxo!.cobrancaId,e]));
  const filtradas=baseFiltrada.filter(c=>!etapaFiltro||fluxoCobranca(originais.get(c.id)).atual.id===etapaFiltro);
  const situacao=(c:Cobranca)=>pago(c)>=c.centavos?"Recebida":dataValida(c.vencimento)&&c.vencimento<hoje?"Em atraso":pago(c)>0?"Pagamento parcial":"Em aberto";
  const ordem=useOrdenacaoTabela(filtradas,[{titulo:"Cliente",valor:c=>c.clienteNome},{titulo:"Referência",valor:c=>c.competencia},{titulo:"Vencimento",valor:c=>c.vencimento},{titulo:"Saldo",valor:c=>Math.max(0,c.centavos-pago(c))},{titulo:"Situação",valor:situacao},{titulo:"Documentos",valor:c=>c.nota},{titulo:"Ações"}],"Vencimento",()=>setPagina(1),c=>c.competencia);
- const paginas=Math.max(1,Math.ceil(ordem.ordenadas.length/tamanho)),atual=Math.min(pagina,paginas),linhas=ordem.ordenadas.slice((atual-1)*tamanho,atual*tamanho);
+ const {ref:tabelaRef,count:porPagina}=useFinanceRows(114,1,12);
+ const limite=tamanho||porPagina;
+ const paginas=Math.max(1,Math.ceil(ordem.ordenadas.length/limite)),atual=Math.min(pagina,paginas),linhas=ordem.ordenadas.slice((atual-1)*limite,atual*limite);
  function filtrar<K extends keyof FiltrosFila>(k:K,v:FiltrosFila[K]){setFiltros(f=>({...f,[k]:v}));setPagina(1);}
  const carregar=useCallback(async()=>{
   setOcupado(true);setAviso("");setCarregada(false);
@@ -48,11 +54,14 @@ export function FilaCobrancas(props:EditorEmailProps&{regularizacaoInicial?:bool
   try{const r=await fetch(`/api/admin/emails?empresa=${props.empresa}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({acao:"preparar-aviso",cobrancaId:c.id,origemId:e.id,tipo:tipoAviso})});const d=await lerRespostaAdmin<{email:EmailCobranca;erro?:string}>(r,true);if(!r.ok)throw Error(d.erro);setAberta(d.email);}catch(err){setAviso(err instanceof Error?err.message:"Não foi possível preparar o aviso.");}finally{setOcupado(false);}
  }
  if(aberta)return <section className="space-y-4"><button className={button} onClick={async()=>{if(await confirmar({titulo:"Voltar à fila de cobranças?",subtitulo:"Confira se salvou as alterações da mensagem",descricao:"As alterações não salvas não serão mantidas ao sair do editor. Os documentos já emitidos e os dados salvos da cobrança serão preservados.",confirmar:"Voltar à fila",cancelar:"Continuar revisando",detalhes:[{rotulo:"Cliente",valor:aberta.cliente},{rotulo:"Referência",valor:aberta.competencia.split("-").reverse().join("/")}]})){setAberta(null);void carregar();}}}>← Voltar à fila</button><LaboratorioEmails {...props} inicial={aberta} key={aberta.id}/></section>;
- return <section className="space-y-5">
- <PreparacaoCobrancas key={props.empresa} empresa={props.empresa} planos={planos} emails={emails} atualizar={carregar} abrir={id=>{const e=emails.find(e=>e.id===id);if(e)setAberta(e);else setAviso("Atualize a fila para abrir o rascunho preparado. Nenhum documento foi emitido.");}}/>
- <header className={styles.heading}><div><h2>Organize cada cobrança até o envio</h2><p>Acompanhe a próxima etapa, resolva as pendências e abra a cobrança para conferir os documentos e a mensagem.</p></div><dl className={styles.metrics}>{[{titulo:"Em aberto",valor:cobrancas.filter(c=>pago(c)<c.centavos).length},{titulo:"Em atraso",valor:cobrancas.filter(c=>pago(c)<c.centavos&&dataValida(c.vencimento)&&c.vencimento<hoje).length},{titulo:"Recebidas",valor:cobrancas.filter(c=>pago(c)>=c.centavos).length}].map(x=><div key={x.titulo}><dt>{x.titulo}</dt><dd>{carregada?x.valor:"—"}</dd></div>)}</dl></header>
- {carregada?<AndamentoFila emails={baseFiltrada.map(c=>originais.get(c.id))} selecionada={etapaFiltro} aoSelecionar={v=>{setEtapaFiltro(v);setPagina(1);}}/>:<p className={styles.loading} role="status">{ocupado?"Consultando o andamento das cobranças…":"Consulta não concluída. Atualize a fila para conferir o andamento e os valores."}</p>}
- <section aria-label="Filtros da fila" className="rounded-2xl border border-slate-200 bg-white p-5">
+ return <section className={`${dadosStyles.queue} space-y-5`}>
+ <details className={dadosStyles.shortcuts}><summary>PIX recebidos e preparação de recorrências</summary> <PreparacaoCobrancas key={props.empresa} empresa={props.empresa} planos={planos} emails={emails} atualizar={carregar} abrir={id=>{const e=emails.find(e=>e.id===id);if(e)setAberta(e);else setAviso("Atualize a fila para abrir o rascunho preparado. Nenhum documento foi emitido.");}}/></details>
+ <header className={styles.heading}><details className={dadosStyles.queueHelp}><summary>Como funciona a fila</summary><div><h2>Organize cada cobrança até o envio</h2><p>Acompanhe a próxima etapa, resolva as pendências e abra a cobrança para conferir os documentos e a mensagem.</p></div></details><dl className={styles.metrics}>{[{titulo:"Em aberto",valor:cobrancas.filter(c=>pago(c)<c.centavos).length},{titulo:"Em atraso",valor:cobrancas.filter(c=>pago(c)<c.centavos&&dataValida(c.vencimento)&&c.vencimento<hoje).length},{titulo:"Recebidas",valor:cobrancas.filter(c=>pago(c)>=c.centavos).length}].map(x=><div key={x.titulo}><dt>{x.titulo}</dt><dd>{carregada?<FinanceNumber valor={x.valor} dinheiro={false}/>:"—"}</dd></div>)}</dl></header>
+ <nav className={dadosStyles.tabs} aria-label="Visões da fila"><button aria-pressed={visao==='lista'} onClick={()=>setVisao('lista')}>Lista de cobranças</button><button aria-pressed={visao==='andamento'} onClick={()=>setVisao('andamento')}>Andamento por etapa</button></nav>
+ {visao==='andamento'&&<> {carregada?<AndamentoFila emails={baseFiltrada.map(c=>originais.get(c.id))} selecionada={etapaFiltro} aoSelecionar={v=>{setEtapaFiltro(v);setPagina(1);setVisao("lista");}}/>:<p className={styles.loading} role="status">{ocupado?"Consultando o andamento das cobranças…":"Consulta não concluída. Atualize a fila para conferir o andamento e os valores."}</p>}</>}
+ {etapaFiltro&&<div className={dadosStyles.selection}><span>Etapa: {etapasCobranca.find(e=>e.id===etapaFiltro)?.titulo||etapaFiltro}</span><button type="button" onClick={()=>{setEtapaFiltro("");setPagina(1);}}>Todas as etapas</button></div>}
+ <div hidden={visao!=='lista'} className={dadosStyles.queueList}>
+ <FinanceFilters sempreRecolhido titulo="Cliente, situação e período"> <section aria-label="Filtros da fila" className="rounded-2xl border border-slate-200 bg-white p-5">
  <h2 className={styles.filterHeading}>Localizar cobranças</h2><div className={`${styles.filtersGrid} grid gap-4 md:grid-cols-2 xl:grid-cols-3`}><label className="text-sm font-semibold"><span>Buscar cliente, serviço ou documento</span><input className="mt-1 w-full rounded-lg border border-slate-300 p-2" value={filtros.busca} onChange={e=>filtrar("busca",e.target.value)} placeholder="Ex.: TFSeven, 928, suporte"/></label>
  <label className="text-sm font-semibold"><span>Situação</span><FinanceSelect label="Situação" value={filtros.situacao} onValueChange={novoValor => filtrar("situacao",novoValor)}><option value="pendencias">Pendências financeiras e documentais</option><option value="pix-recebido">PIX recebidos — documentos pendentes</option><option value="abertas">A receber</option><option value="atrasadas">Em atraso</option><option value="parciais">Pagamento parcial</option><option value="pagas">Recebidas</option><option value="regularizacao">Regularizações pagas</option><option value="todas">Todas</option></FinanceSelect></label>
  <label className="text-sm font-semibold"><span>Filtrar período por</span><FinanceSelect label="Filtrar período por" value={filtros.data} onValueChange={novoValor => filtrar("data",novoValor as FiltrosFila["data"])}><option value="vencimento">Vencimento</option><option value="competencia">Competência (primeiro dia do mês)</option><option value="envioPrevisto">Preparação prevista</option></FinanceSelect></label>
@@ -62,10 +71,10 @@ export function FilaCobrancas(props:EditorEmailProps&{regularizacaoInicial?:bool
  <p className="mt-3 text-xs text-slate-500">Ordenação padrão: vencimento decrescente. Clique nos títulos para mudar. Sem data conhecida, a cobrança fica no final. Cópia oculta dos avisos: drsoft.log@gmail.com.</p>
  {filtros.inicio&&filtros.fim&&filtros.inicio>filtros.fim&&<p className="mt-2 text-sm text-red-700">A data inicial precisa ser anterior ou igual à final.</p>}
  </section>
- <MensagemAdmin mensagem={aviso} aoFechar={()=>setAviso("")} titulo="Confira a operação na fila" subtitulo="Nenhum envio automático será realizado" tom="erro" acao={()=>void carregar()} rotuloAcao="Atualizar fila"/>
+ <MensagemAdmin mensagem={aviso} aoFechar={()=>setAviso("")} titulo="Confira a operação na fila" subtitulo="Nenhum envio automático será realizado" tom="erro" acao={()=>void carregar()} rotuloAcao="Atualizar fila"/></FinanceFilters>
  <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
- <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4"><p className="text-sm font-semibold">{carregada?`${filtradas.length} cobrança(s) encontradas · saldo do filtro ${moeda(filtradas.reduce((s,c)=>s+Math.max(0,c.centavos-pago(c)),0))}`:ocupado?"Consultando cobranças…":"Dados ainda não disponíveis nesta consulta."}</p><label className="text-sm">Por página <FinanceSelect label="Por página" value={tamanho} onValueChange={novoValor => {setTamanho(Number(novoValor));setPagina(1);}}>{[10,20,50].map(n=><option key={n}>{n}</option>)}</FinanceSelect></label></div>
- <div className={styles.tableContainer}><table className={styles.table}><thead className="bg-slate-50 text-xs text-slate-600"><tr>{ordem.cabecalhos}</tr></thead><tbody>
+ <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4"><p className="text-sm font-semibold">{carregada?`${filtradas.length} cobrança(s) · Saldo ${moeda(filtradas.reduce((s,c)=>s+Math.max(0,c.centavos-pago(c)),0))}`:ocupado?"Consultando cobranças…":"Dados ainda não disponíveis nesta consulta."}</p><label className="text-sm"><span className={dadosStyles.pageSizeLabel}>Por página</span> <FinanceSelect label="Por página" value={tamanho} onValueChange={novoValor => {setTamanho(Number(novoValor));setPagina(1);}}><option value={0}>Automático ({porPagina})</option>{[10,20,50].map(n=><option key={n}>{n}</option>)}</FinanceSelect></label></div>
+ <div ref={tabelaRef} className={styles.tableContainer}><table className={styles.table}><thead className="bg-slate-50 text-xs text-slate-600"><tr>{ordem.cabecalhos}</tr></thead><tbody>
  {linhas.map(c=>{
  const e=originais.get(c.id),avisos=emails.filter(x=>x.aviso?.cobrancaId===c.id).sort((a,b)=>b.atualizadoEm.localeCompare(a.atualizadoEm));
  const saldo=Math.max(0,c.centavos-pago(c));
@@ -87,5 +96,5 @@ export function FilaCobrancas(props:EditorEmailProps&{regularizacaoInicial?:bool
  {ocupado&&<p className={styles.loading} role="status">Consultando cobranças e documentos…</p>}
  {carregada&&!ocupado&&linhas.length===0&&<p className="p-8 text-center text-slate-500">{cobrancas.length?"Nenhuma cobrança corresponde aos filtros.":"Nenhuma cobrança prevista. Cadastre em Acompanhamento."}</p>}
  <nav aria-label="Paginação das cobranças" className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4"><span className="text-sm text-slate-500">Página {atual} de {paginas}</span><div className="flex gap-2"><button className={button} disabled={atual===1} onClick={()=>setPagina(1)}>Primeira</button><button className={button} disabled={atual===1} onClick={()=>setPagina(atual-1)}>Anterior</button><button className={button} disabled={atual===paginas} onClick={()=>setPagina(atual+1)}>Próxima</button><button className={button} disabled={atual===paginas} onClick={()=>setPagina(paginas)}>Última</button></div></nav>
- </section></section>;
+ </section></div></section>;
 }

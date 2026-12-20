@@ -1,5 +1,6 @@
 "use client";
 import { FinanceSelect } from "../design-system/finance-fields";
+import { PaineisDados } from "./paineis-dados";
 import { useState } from "react";
 import { dataBr, moeda } from "@/lib/cobrancas";
 import type { FiltroFinanceiro, LinhaFinanceira, NotaFinanceira } from "@/lib/visao-financeira";
@@ -18,7 +19,7 @@ export function RelatoriosFinanceiros({ linhas, filtradas, filtro, hoje, notas }
     const v = variacaoPercentual(atual, anterior);
     return v === null ? "Sem base anterior" : `${v >= 0 ? "+" : ""}${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
   };
-  return <div className="space-y-5">
+  return <PaineisDados>
     {mensal.length > 0 && <section className={painel}><h3 className="text-lg font-bold text-slate-900">Notas mês a mês</h3><p className="mt-2 text-xs leading-5 text-slate-500">Cada mês é comparado com seu equivalente no ano anterior, dentro das datas selecionadas. Mês sem nota importada pede conferência; não comprova esquecimento ou obrigação de emitir.</p><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[660px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr>{["Mês", "Notas emitidas", "Valor fiscal", "Notas no ano anterior", "Valor no ano anterior"].map(v=><th className="p-3 font-semibold" key={v}>{v}</th>)}</tr></thead><tbody>{mensal.map(m=><tr key={m.mes} className="border-b border-slate-100"><td className="p-3 font-semibold text-slate-900">{m.mes.split("-").reverse().join("/")}<p className="mt-1 text-xs font-normal text-slate-500">{dataBr(m.inicio)} a {dataBr(m.fim)}</p></td><td className="p-3">{m.atual.quantidade || <span className="text-xs text-amber-800">Sem nota importada</span>}</td><td className="p-3 font-semibold text-blue-800">{moeda(m.atual.valor)}</td><td className="p-3">{m.anterior.quantidade}</td><td className="p-3 text-slate-600">{moeda(m.anterior.valor)}</td></tr>)}</tbody></table></div>{mensal.length===240 && <p className="mt-3 text-xs text-amber-800">A análise mensal exibe no máximo 240 meses. Reduza o intervalo para conferir os períodos restantes.</p>}</section>}
 
     <section className={painel}>
@@ -51,5 +52,5 @@ export function RelatoriosFinanceiros({ linhas, filtradas, filtro, hoje, notas }
       <p className="mt-4 text-xs leading-5 text-slate-500">A análise usa apenas a recorrência cadastrada e datas fiscais confirmadas. Sem nota vinculada é uma pendência a conferir, não prova de que você esqueceu de emitir. Antes do início dos planos cadastrados, faltam contratos e competências esperadas para detectar lacunas com segurança.</p>
       {[...auditoria.pendentes.map(r => ({ r, motivo: "Sem nota vinculada; conferir portal / histórico" })), ...auditoria.tardias.map(r => ({ r, motivo: `Emitida em ${dataBr(r.emissaoNota)} · ${diasEntre(r.emissaoPrevista, r.emissaoNota)} dia(s) após o dia previsto` }))].map(({ r, motivo }) => <div key={r.id} className="mt-3 flex flex-wrap justify-between gap-3 rounded-xl border border-amber-100 bg-amber-50 p-4"><div><p className="text-sm font-semibold text-slate-900">{r.cliente}</p><p className="mt-1 text-xs text-slate-600">Competência {r.competencia.split("-").reverse().join("/")} · Dia previsto {dataBr(r.emissaoPrevista)}</p></div><p className="text-xs text-amber-900">{motivo}</p></div>)}
     </section>
-  </div>;
+  </PaineisDados>;
 }
