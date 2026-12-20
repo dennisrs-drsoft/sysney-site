@@ -98,12 +98,10 @@ function Beacon() {
         </g>
       </g>
     </g>
-    <g className={styles.ripples} fill="none" stroke="#a0faff">
-      <ellipse cx="400" cy="303" rx="86" ry="6"/>
-      <ellipse cx="400" cy="303" rx="86" ry="6"/>
-      <ellipse cx="400" cy="303" rx="86" ry="6"/>
+    <g className={styles.ripples} transform="translate(400 303)" fill="none" stroke="#a0faff">
+      {[0, 1, 2].map(i => <path key={i} d="M-86 0A86 6 0 0 0 86 0"/>)}
     </g>
-    <path d="M318 302Q400 305 482 302" fill="none" stroke="#c8ffff" strokeWidth="2"/>
+    <path d="M318 303Q400 305 482 303" fill="none" stroke="#c8ffff" strokeWidth="2"/>
   </svg>;
 }
 
