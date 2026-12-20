@@ -1,4 +1,4 @@
-import data from './data.js'
+import data from './data.js?v=21'
 const $=s=>document.querySelector(s), dialog=$('dialog'), panel=$('#panel')
 const paths={arrow:'M3 12h18m-7-7 7 7-7 7',heart:'M12 21 3 12C-2 5 7 0 12 7 17 0 26 5 21 12Z',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',bag:'M4 7h16l1 14H3ZM9 9V5a3 3 0 1 1 6 0v4',chev:'m6 9 6 6 6-6',plus:'M4 12h16M12 4v16',minus:'M4 12h16',x:'M5 5l14 14M5 19 19 5',menu:'M2 6h20M2 12h20M2 18h20',copy:'M9 9h11v12H9zM5 15H3V3h11v2',filter:'M2 7h5m4 0h11M7 4v6h4V4ZM2 17h11m4 0h5m-9-3v6h4v-6Z'}
 const svg=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[n]+'"/></svg>',icon=n=>'<i>'+svg(n)+'</i>'
@@ -16,6 +16,7 @@ const list=[...new Set(order)].map(id=>{
 })
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem('ffa_'+k))??d}catch{return d}}
 let likes=read('likes',[]),bag=read('bag',[]),category=cats[0],limit=8,size='',color='',sort='',selected={},product,shade,fit,timer
+for(const item of bag)if(item.id===30&&item.shade==='Cinza')item.shade='Azul Marinho'
 const save=()=>{try{localStorage.setItem('ffa_likes',JSON.stringify(likes));localStorage.setItem('ffa_bag',JSON.stringify(bag))}catch{}$('#count').textContent=bag.reduce((s,x)=>s+x.qty,0)}
 const img=(p,c=Object.keys(p.colors)[0])=>'<img loading="lazy" alt="'+p.name.replaceAll('"','&quot;')+' — '+c+'" src="/portfolio-demos/fitforall/assets/'+p.colors[c].img+'.webp">'
 const swatches=(p,current,kind)=>Object.keys(p.colors).map(c=>'<button class="swatch '+(current===c?'sel':'')+'" data-color="'+c+'" title="'+c+'" aria-label="'+c+'" aria-pressed="'+(c===current)+'" data-'+kind+'="'+c+'" data-id="'+p.id+'"></button>').join('')
@@ -110,5 +111,5 @@ dialog.addEventListener('keydown',e=>{
  if(e.key==='Escape'){e.preventDefault();dialog.close()}
 })
 
-import {initLooks} from './look.js?v=20'
+import {initLooks} from './look.js?v=21'
 const fitting=initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,save,cart})

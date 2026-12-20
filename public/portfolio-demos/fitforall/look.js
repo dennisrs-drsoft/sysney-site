@@ -1,4 +1,4 @@
-import pieces from './pecas.js?v=19'
+import pieces from './pecas.js?v=21'
 import {studio} from './studio.js?v=16'
 export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,save,cart}){
  const $=s=>document.querySelector(s)
@@ -7,7 +7,7 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   ['Areia',[8,'Lilás'],[7,'Lilás']],
   ['Treino',[15,'Preto'],[53,'Marrom']]
  ]
- const featured=[['Quadra',[11,'Branco'],[30,'Cinza']],['Areia',[9,'Rosa'],[7,'Branco']],['Treino',[15,'Preto'],[0,'Vinho']],['Vestidos',[4,'Azul Marinho']]]
+ const featured=[['Quadra',[11,'Branco'],[30,'Azul Marinho']],['Areia',[9,'Rosa'],[7,'Branco']],['Treino',[15,'Preto'],[0,'Vinho']],['Vestidos',[4,'Azul Marinho']]]
  let ai=true,sets=featured
  const match=id=>pieces.find(x=>x.id===id)
  const label=i=>outfit.length===1?'Vestido':labels[i]
@@ -45,7 +45,6 @@ export function initLooks({colors,list,data,img,money,icon,sheet,dialog,addLine,
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',ai===(b.dataset.mode==='ai')))
   $('.legend').textContent=ai?'Prévia por IA em uma cor por peça. O tamanho não altera a imagem. Consulte as fotos originais para ver os detalhes.':'Simulação de cores e cortes aproximados. O tamanho não altera a imagem.'
   preview(outfit,ai?outfit.map(p=>match(p.id).num):null)
-  if(ai&&outfit[1]?.id===30) $('.legend').textContent='A loja indica Cinza, mas a foto tem tom azul-marinho. Prévia por IA, sem previsão de caimento.'
   $('#photos').innerHTML=outfit.map((_,i)=>photo(i)).join('')
   $('#slots').innerHTML=outfit.map(slot).join('')+(!ai&&outfit.length===2?'<button class="extra" data-swap="2">'+icon('plus')+' Incluir um boné</button>':'')
   $('#pieces').textContent='Total · '+outfit.length+(outfit.length===1?' peça':' peças')

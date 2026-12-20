@@ -98,7 +98,7 @@ export default [
  {
   "id": 30,
   "num": 17,
-  "shade": "Cinza",
+  "shade": "Azul Marinho",
   "group": 2
  }
 ]

@@ -693,7 +693,7 @@ export default [
   "url": "https://fitforallwear.com.br/produtos/shorts-saia-plissado-costas-hooksportswear-wllqf/",
   "price": 349.98,
   "colors": {
-   "Cinza": {
+   "Azul Marinho": {
     "img": "30-0",
     "sizes": [
      "GG"
