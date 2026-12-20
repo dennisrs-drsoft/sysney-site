@@ -8,8 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "deploy:azure:all": "powershell -NoProfile -ExecutionPolicy Bypass -File ./deploy/deploy-azure-all.ps1",
-    "prebuild": "node deploy/build-admin-api.mjs",
-    "predev": "node deploy/build-admin-api.mjs"
+    "prebuild": "node deploy/prepare-analytics.mjs && node deploy/build-admin-api.mjs",
+    "predev": "node deploy/prepare-analytics.mjs && node deploy/build-admin-api.mjs"
   },
   "dependencies": {
     "@azure/data-tables": "^13.3.2",

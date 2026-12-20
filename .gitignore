@@ -23,6 +23,7 @@
 # production
 /build
 /admin-api/generated/
+/lib/analytics-pages.generated.js
 /admin-api/public/
 /README.financeiro-local.md
 

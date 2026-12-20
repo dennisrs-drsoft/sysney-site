@@ -2,6 +2,8 @@ import { randomBytes, createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { publicPages } from "@/lib/analytics-pages.generated";
+import { analyticsSite, PRIMARY_SITE } from "@/admin-api/src/services/site-analytics-model.mjs";
 import { dateKey, historyQuery, periodBounds, summarizeAnalytics, validateBatch } from "@/admin-api/src/services/site-analytics-model.mjs";
 
 const origins=new Set(["https://www.sysney.com","https://sysney.com","https://lively-ocean-0b7f9dd10.7.azurestaticapps.net"]);
@@ -21,6 +23,21 @@ export function sameSite(request:NextRequest,origin:string){
   const supplied=request.headers.get("origin");if(supplied)return supplied===origin;
   if(fetchSite==="same-origin")return true;
   try{return new URL(request.headers.get("referer")||"").origin===origin;}catch{return false;}
+}
+
+// Bind the property to the browser origin, never to an event field.
+export function collectionScope(request:NextRequest, origin:string) {
+  if (sameSite(request,origin)) return {site:PRIMARY_SITE,pages:publicPages,cors:""};
+  const supplied=request.headers.get("origin");
+  if (!supplied || !supplied.startsWith("https://") || origins.has(supplied)) return null;
+  const site=analyticsSite(supplied.slice(8));
+  if (!site || supplied!=="https://"+site) return null;
+  try {
+    const sites=JSON.parse(process.env.ANALYTICS_EXTERNAL_SITES || "{}");
+    const pages=sites[site];
+    if (!Array.isArray(pages) || !pages.every(path=>typeof path==="string")) return null;
+    return {site,pages:pages as string[],cors:supplied};
+  } catch { return null; }
 }
 
 const salt=randomBytes(24),limits=new Map<string,number>();let minute=0,total=0;
@@ -48,7 +65,7 @@ export async function collectAnalytics(batch:Batch,origin:string){
 }
 export async function readAnalytics(request:NextRequest,origin:string){
   const search=request.nextUrl.searchParams,history=historyQuery(search),period=periodBounds(Number(search.get("days")),history.until);
-  const filters={page:search.get("page")||"",source:search.get("source")||"",device:search.get("device")||""};
+  const filters={site:search.get("site")||"",page:search.get("page")||"",source:search.get("source")||"",device:search.get("device")||""};
   const directory=localDirectory();
   if(directory){
     await mkdir(directory,{recursive:true});const records:RecordItem[]=[];let truncated=false;

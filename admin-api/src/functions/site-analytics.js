@@ -52,7 +52,7 @@ app.http("site-analytics-report",{methods:["GET"],authLevel:"function",route:"si
   if(!authorized(request))return response(401,{erro:"Não autorizado."});
   try{
     const query=new URL(request.url).searchParams,history=historyQuery(query),period=periodBounds(query.get("days"),history.until);
-    const filters={page:query.get("page")||"",source:query.get("source")||"",device:query.get("device")||""};
+    const filters={site:query.get("site")||"",page:query.get("page")||"",source:query.get("source")||"",device:query.get("device")||""};
     const client=await table(),records=[];let truncated=false;
     for await(const item of client.listEntities({queryOptions:{filter:`PartitionKey ge 'd${period.start}' and PartitionKey le 'd${period.end}'`,select:["partitionKey","time","batch"]}})){
       if(records.length>=50000){truncated=true;break;}

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { requestReport, SessionExpired } from "./report-request";
+import { portfolioDemos } from "@/lib/portfolio-demos";
 import { FilterCombo } from "./filter-combo";
 import { nudgeArrow, usePagePulse, useReportMotion, useSlidingIndicator } from "./use-report-motion";
 import styles from "./analytics.module.css";
@@ -11,12 +12,12 @@ type Rank = { name: string; value: number };
 type Row = { name: string; sessions: number; views: number; clicks: number; visibleMs: number; activeMs: number; opens: number; impressions: number; visits: number; depth: number };
 type Report = {
   visits?: HistoryBatch;
-  filters: {page:string; source:string; device:string};
+  filters: {site?:string; page:string; source:string; device:string};
   preview?: boolean; truncated: boolean; generatedAt: string; period: { days: number; start: string; end: string };
   summary: { sessions: number; visitors: number; pageviews: number; clicks: number; visibleMs: number; activeMs: number; avgSessionMs: number; engagementRate: number; returning: number; projectOpens: number; projectSessions: number; contacts: number; submits: number; leads: number };
   timeline: Row[]; pages: Row[]; sections: Row[]; actions: Row[]; projects: Row[];
   sources: Rank[]; devices: Rank[]; viewports: Rank[]; screens: Rank[]; browsers: Rank[]; os: Rank[]; campaigns: Rank[]; mediums: Rank[]; referrers: Rank[]; landing: Rank[]; hours: Rank[]; languages: Rank[];
-  options: { pages: string[]; sources: string[]; devices: string[] };
+  options: { sites?: string[]; pages: string[]; sources: string[]; devices: string[] };
 };
 
 const format = new Intl.NumberFormat("pt-BR").format;
@@ -28,12 +29,15 @@ const percentage = (part: number, total: number) => total ? Math.round(part / to
 const formatPercent = (value:number) => format(value)+"%";
 const dayLabel = (value: string) => value.slice(8, 10) + "/" + value.slice(5, 7);
 const colors = ["var(--aqua)", "var(--blue)", "var(--violet)", "var(--gold)", "var(--mint)"];
-const names: Record<string, string> = { mobile: "Celular", desktop: "Desktop", tablet: "Tablet", "/": "Página inicial", "/criacao-de-sites": "Criação de sites", "/contato": "Contato", "/links": "Links", "/remodelacao-de-sites": "Remodelação de sites", aurea: "Áurea", russ: "RUSS", blackwood: "Blackwood", brasa: "Brasa", lumina: "Lumina", north: "North", orbe: "Orbe", pulso: "Pulso", vertice: "Vértice", pt: "Português", en: "Inglês", es: "Espanhol" };
+const names: Record<string, string> = { mobile: "Celular", desktop: "Desktop", tablet: "Tablet", "/": "Página inicial", "/criacao-de-sites": "Criação de sites", "/contato": "Contato", "/links": "Links", "/remodelacao-de-sites": "Remodelação de sites", "/404": "Página não encontrada (404)", ...Object.fromEntries(portfolioDemos.map(({slug,name})=>[slug,name])), pt: "Português", en: "Inglês", es: "Espanhol" };
 function display(name: string): string {
-  if (names[name]) return names[name];
+  if (Object.hasOwn(names,name)) return names[name];
   const legacy:Record<string,string>={"meih carvalho":"Meih Carvalho","agora tem play":"Agora Tem Play","sysney":"SYSNEY","lacoste":"Lacoste","levi’s":"Levi’s","pronta entrega":"Pronta entrega"};
-  if(legacy[name])return legacy[name];
-  if (name.startsWith("/portfolio/")) return names[name.split("/").at(-1) || ""] || name;
+  if(Object.hasOwn(legacy,name))return legacy[name];
+  if (name.startsWith("/portfolio/")) {
+    const slug = name.split("/").at(-1) || "";
+    return Object.hasOwn(names,slug) ? names[slug] : name;
+  }
   return name;
 }
 function Icon({ type }: { type: string }) {
@@ -394,7 +398,7 @@ function Hours({report}:{report:Report}) {
 }
 function exportReport(report:Report) {
   const escape=(value:string|number)=>`"${String(value).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')}"`;
-  const lines:(string|number)[][]=[["Período",report.period.start,report.period.end],["Métrica","Valor"],...Object.entries(report.summary),["Categoria","Nome","Visitas","Visualizações","Cliques","Tempo ativo (ms)","Aberturas","Exibições","Visitas ao projeto"]];
+  const lines:(string|number)[][]=[["Site",report.filters.site||"sysney.com"],["Período",report.period.start,report.period.end],["Métrica","Valor"],...Object.entries(report.summary),["Categoria","Nome","Visitas","Visualizações","Cliques","Tempo ativo (ms)","Aberturas","Exibições","Visitas ao projeto"]];
   for(const kind of ["pages","sections","actions","projects"] as const)for(const row of report[kind])lines.push([kind,row.name,row.sessions,row.views,row.clicks,row.activeMs,row.opens,row.impressions,row.visits]);
   lines.push(["Categoria","Nome","Total"]);
   for(const kind of ["sources","devices","viewports","screens","browsers","os","campaigns","mediums","referrers","landing","hours","languages"] as const)for(const row of report[kind]||[])lines.push([kind,row.name,row.value]);
@@ -490,6 +494,7 @@ export default function AnalyticsDashboard() {
       document.removeEventListener("focusin", close);
     };
   }, [showFilters]);
+  const [site,setSite]=useState("");
   const [days,setDays]=useState(30),[page,setPage]=useState(""),[source,setSource]=useState(""),[device,setDevice]=useState(""),[refresh,setRefresh]=useState(0);
   const [report,setReport]=useState<Report|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState<Error|null>(null);
   const [progress,setProgress]=useState<LoadProgress|null>(0);
@@ -543,7 +548,7 @@ export default function AnalyticsDashboard() {
       setLoading(true);setError(null);setProgress(0);
       const started=performance.now();
       try{
-        const query=new URLSearchParams({days:String(days),page,source,device});
+        const query=new URLSearchParams({days:String(days),site,page,source,device});
         const next:Report=await requestReport(query,controller.signal,()=>setProgress(1));
         if(controller.signal.aborted)return;
         setProgress(2);
@@ -562,13 +567,14 @@ export default function AnalyticsDashboard() {
       finally{if(!controller.signal.aborted)setLoading(false);}
     }
     void load();return ()=>{controller.abort();cancelAnimationFrame(completionFrame);clearTimeout(feedbackTimer);};
-  },[days,page,source,device,refresh]);
+  },[days,site,page,source,device,refresh]);
   useEffect(() => {
     if (!error || error instanceof SessionExpired) return;
     const retry = () => setRefresh(n => n + 1);
     window.addEventListener("online", retry, {once:true});
     return () => window.removeEventListener("online", retry);
   }, [error]);
+  const multipleSites=!!site || (report?.options.sites?.length ?? 0)>1;
   const s=report?.summary;
   const metrics=s?[
     {label:"Visitas",value:s.sessions,caption:"Sessões de navegação",icon:"users"},
@@ -664,11 +670,14 @@ export default function AnalyticsDashboard() {
         </div>
       </div>
       <div ref={filterBar} className={styles.filterBar} onKeyDown={e=>{if(showFilters && e.key==="Escape"){setShowFilters(false);document.getElementById("toggle-filters")?.focus();}}}><div ref={periodRef} role="group" className={styles.period} aria-label="Período">{[[1,"Hoje"],[7,"7 dias"],[30,"30 dias"],[90,"90 dias"]].map(([value,label])=><button key={value} aria-pressed={days===value} onClick={()=>{select(selected);setDays(Number(value));}}>{label}</button>)}</div>
-        <button id="toggle-filters" className={styles.filterToggle} type="button" aria-controls="audience-filters" aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}>Filtros{[page,source,device].some(Boolean)?" ("+[page,source,device].filter(Boolean).length+")":""}</button>
+        <button id="toggle-filters" className={styles.filterToggle} type="button" aria-controls="audience-filters" aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}>Filtros{[site,page,source,device].some(Boolean)?" ("+[site,page,source,device].filter(Boolean).length+")":""}</button>
         <div id="audience-filters" className={styles.selects} data-open={showFilters}>
-          <FilterCombo label="Página" all="Todas as páginas" value={page} options={report?.options.pages ?? []}
+          {multipleSites && <FilterCombo label="Site" all="sysney.com" value={site}
+            options={report?.options.sites?.filter(s=>s!=="sysney.com") ?? []}
+            onChange={value=>{if(value!==site){select(selected);setPage("");setSource("");setDevice("");setSite(value);setReport(null);}}}/>}
+          <FilterCombo label="Página" all={multipleSites?"Todas":"Todas as páginas"} value={page} options={report?.options.pages ?? []}
             format={display} onChange={value => { select(selected); setPage(value); }}/>
-          <FilterCombo label="Origem" all="Todas as origens" value={source} options={report?.options.sources ?? []}
+          <FilterCombo label="Origem" all={multipleSites?"Todas":"Todas as origens"} value={source} options={report?.options.sources ?? []}
             onChange={value => { select(selected); setSource(value); }}/>
           <FilterCombo label="Dispositivo" all="Todos" value={device} options={report?.options.devices ?? []}
             format={display} onChange={value => { select(selected); setDevice(value); }}/>

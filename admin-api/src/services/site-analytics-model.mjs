@@ -1,6 +1,5 @@
 // Public measurement data contains bounded labels and anonymous identifiers only.
-export const DEMOS = ["aurea", "blackwood", "vertice", "north", "brasa", "lumina", "pulso", "orbe", "russ"];
-export const PUBLIC_PATHS = new Set(["/", "/criacao-de-sites", "/remodelacao-de-sites", "/contato", "/links", "/tour-sisblink", "/sisblink-em-acao", "/compras-reposicao-multimarcas", "/integracoes-erp", "/plataforma-vendas-b2b", "/sistema-forca-de-vendas", "/sistema-pedidos-confeccao-moda", "/sistema-vendas-pequenas-marcas", "/vendas-para-franquias-e-multimarcas", "/suporte/confirmacao-whatsapp", ...DEMOS.map(slug => `/portfolio/${slug}`)]);
+export const PRIMARY_SITE = "sysney.com";
 const TYPES = new Set(["view", "time", "section", "click", "project_view", "project_open", "project_time", "contact", "lead", "submit", "depth"]);
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const deviceTypes = new Set(["mobile", "tablet", "desktop"]);
@@ -15,9 +14,22 @@ const resolution = value => typeof value === "string" && /^\d{2,4}x\d{2,4}$/.tes
 export function canonicalPath(value) {
   if (typeof value !== "string") return null;
   const path = value.replace(/\/$/, "") || "/";
-  const demo = path.match(/^\/portfolio-demos\/([a-z]+)(?:\/(?:en|es))?(?:\/index\.html)?$/);
-  const normalized = demo ? `/portfolio/${demo[1]}` : path;
-  return PUBLIC_PATHS.has(normalized) ? normalized : null;
+  if (path === "/") return path;
+  // Public slugs only. The site gateway additionally requires an exact build-manifest match.
+  if (path.length > 200) return null;
+  const demo = path.match(/^\/portfolio(?:-demos)?\/([a-z][a-z0-9-]{0,63})(?:\/[a-z]{2}(?:-[A-Z]{2})?)?(?:\/index\.html)?$/);
+  if (demo) return "/portfolio/" + demo[1];
+  if (/^\/portfolio-demos(?:\/|$)/.test(path)) return null;
+  if (path === "/404") return path;
+  if (!/^\/[a-z][a-z0-9-]{0,63}(?:\/[a-z][a-z0-9-]{0,63})*$/.test(path)) return null;
+  if (/\/(?:admin|api|laboratorio|design-system|login|auth|conta|checkout|privado|senha|reset|token|dashboard|painel)(?:\/|$)/.test(path)) return null;
+  return path;
+}
+
+export function analyticsSite(value) {
+  if (value === undefined || value === "") return PRIMARY_SITE;
+  return typeof value === "string" && value.length <= 120 &&
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(value) ? value : null;
 }
 
 function target(value) {
@@ -29,6 +41,8 @@ function target(value) {
 
 export function validateBatch(raw) {
   if (!raw || typeof raw !== "object" || ![raw.id, raw.session, raw.visitor, raw.pageId].every(v => typeof v === "string" && uuid.test(v))) return null;
+  const site = analyticsSite(raw.site);
+  if (!site) return null;
   const path = canonicalPath(raw.path);
   if (!path || !Array.isArray(raw.events) || raw.events.length < 1 || raw.events.length > 32) return null;
   const events = [];
@@ -43,7 +57,7 @@ export function validateBatch(raw) {
     events.push(event);
   }
   if (!events.length) return null;
-  return {id:raw.id.toLowerCase(),session:raw.session.toLowerCase(),visitor:raw.visitor.toLowerCase(),pageId:raw.pageId.toLowerCase(),path,
+  return {site,id:raw.id.toLowerCase(),session:raw.session.toLowerCase(),visitor:raw.visitor.toLowerCase(),pageId:raw.pageId.toLowerCase(),path,
     source:token(raw.source) || "Direto",medium:token(raw.medium),campaign:token(raw.campaign),referrer:host(raw.referrer),
     device:deviceTypes.has(raw.device)?raw.device:"desktop",browser:browsers.has(raw.browser)?raw.browser:"Outros",os:osTypes.has(raw.os)?raw.os:"Outros",
     viewport:resolution(raw.viewport),screen:resolution(raw.screen),language:["pt","en","es"].includes(raw.language)?raw.language:"Outros",
@@ -118,9 +132,17 @@ function visitHistory(records, sessions, {offset, until}) {
 }
 
 export function summarizeAnalytics(records,period,filters={},truncated=false,history={offset:0,until:Date.now()}) {
+  const site = filters.site || PRIMARY_SITE;
+  const sites = new Set([PRIMARY_SITE]);
+  records = records.filter(({batch,time}) => {
+    if (!batch || time > history.until) return false;
+    const domain = batch.site || PRIMARY_SITE;
+    sites.add(domain);
+    return domain === site;
+  });
   const sessions=new Map(),visitors=new Map(),pages=new Map(),sections=new Map(),actions=new Map(),projects=new Map(),days=new Map(),contacts=new Set(),leads=new Set(),projectSessions=new Set();
   const devices=new Map(),sources=new Map(),viewports=new Map(),screens=new Map(),browser=new Map(),os=new Map(),campaigns=new Map(),mediums=new Map(),referrers=new Map(),landing=new Map(),hours=new Map(),languages=new Map();
-  const options={pages:new Set(),sources:new Set(),devices:new Set()};
+  const options={sites,pages:new Set(),sources:new Set(),devices:new Set()};
   let clicks=0,visibleMs=0,activeMs=0,submits=0,projectOpens=0;
   for(const record of records){
     const b=record.batch;if(!b || record.time > history.until)continue;
@@ -171,6 +193,6 @@ export function summarizeAnalytics(records,period,filters={},truncated=false,his
   for(let d=new Date(`${period.start}T12:00:00Z`);d.toISOString().slice(0,10)<=period.end;d.setUTCDate(d.getUTCDate()+1)){
     const date=d.toISOString().slice(0,10);timeline.push(row(days.get(date)||bucket(days,date)));
   }
-  return {period,filters,truncated,visits,generatedAt:new Date().toISOString(),summary:{sessions:sessions.size,visitors:visitors.size,pageviews,clicks,visibleMs,activeMs,avgSessionMs:sessions.size?Math.round(activeMs/sessions.size):0,engagementRate:sessions.size?Math.round(engaged/sessions.size*100):0,returning,projectOpens,projectSessions:projectSessions.size,contacts:contacts.size,submits,leads:leads.size},
+  return {period,filters:{...filters,site},truncated,visits,generatedAt:new Date().toISOString(),summary:{sessions:sessions.size,visitors:visitors.size,pageviews,clicks,visibleMs,activeMs,avgSessionMs:sessions.size?Math.round(activeMs/sessions.size):0,engagementRate:sessions.size?Math.round(engaged/sessions.size*100):0,returning,projectOpens,projectSessions:projectSessions.size,contacts:contacts.size,submits,leads:leads.size},
     timeline,pages:ranked(pages,"views"),sections:ranked(sections,"activeMs"),actions:ranked(actions,"clicks"),projects:ranked(projects,"opens",50).sort((a,b)=>b.visits-a.visits||b.opens-a.opens||b.impressions-a.impressions),sources:counts(sources),devices:counts(devices),viewports:counts(viewports),screens:counts(screens),browsers:counts(browser),os:counts(os),campaigns:counts(campaigns),mediums:counts(mediums),referrers:counts(referrers),landing:counts(landing),hours:counts(hours,24).sort((a,b)=>a.name.localeCompare(b.name)),languages:counts(languages),options:Object.fromEntries(Object.entries(options).map(([k,v])=>[k,[...v].sort()]))};
 }

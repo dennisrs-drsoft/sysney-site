@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 const script = readFileSync(new URL("../public/site-analytics.js", import.meta.url), "utf8");
 const key = "sysney-analytics-optout";
 
-function browser({ ignored = false, privacy = false } = {}) {
+function browser({ ignored = false, privacy = false, path="/portfolio/russ", missing=false, external=false } = {}) {
   const events = new EventTarget();
   const sent = [], timers = new Set();
   const storage = new Map(ignored ? [[key, "1"]] : []);
@@ -16,10 +16,10 @@ function browser({ ignored = false, privacy = false } = {}) {
     removeItem: name => storage.delete(name),
   };
   const document = Object.assign(new EventTarget(), {
-    visibilityState: "visible", documentElement: { lang: "pt" },
-    querySelector: () => null, querySelectorAll: () => [],
+    currentScript: { src:"https://www.sysney.com/site-analytics.js", dataset:{ pages:"/,/criacao-de-sites,/loja-2" } }, visibilityState: "visible", documentElement: { lang: "pt" },
+    querySelector: selector => missing && selector==="[data-analytics-not-found]" ? {} : null, querySelectorAll: () => [],
   });
-  const location = new URL("https://www.sysney.com/portfolio/russ");
+  const location = new URL(path,external?"https://loja.example":"https://www.sysney.com");
   const window = {
     localStorage, sessionStorage: localStorage, document, location,
     AbortController, performance, URL, URLSearchParams, crypto, Blob,
@@ -28,8 +28,8 @@ function browser({ ignored = false, privacy = false } = {}) {
     matchMedia: () => ({ matches: false }),
     setInterval: fn => timers.add(fn) && fn, clearInterval: fn => timers.delete(fn),
     navigator: { globalPrivacyControl: privacy, sendBeacon: () => sent.push("beacon") },
-    fetch: async (_, request) => {
-      sent.push({ ...JSON.parse(request.body), signal: request.signal });
+    fetch: async (endpoint, request) => {
+      sent.push({ ...JSON.parse(request.body), endpoint, credentials:request.credentials, signal: request.signal });
       return { ok: true };
     },
   };
@@ -75,4 +75,30 @@ test("a preferência do painel não sobrepõe a proteção do navegador", () => 
   fire("sysney:analytics-preference");
   fire("storage");
   assert.equal(sent.length, 0);
+});
+
+test("rotas novas, troca interna de página e 404 nunca expõem o caminho digitado", async()=>{
+  const {sent,fire,location}=browser({path:"/loja-2?chave=segredo"});
+  fire("sysney:navigation");
+  assert.equal(sent[0].path,"/loja-2");
+  assert.equal(sent.length,1);
+  await new Promise(resolve=>setImmediate(resolve));
+  location.pathname="/criacao-de-sites";
+  fire("sysney:navigation");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(sent.filter(b=>b.events.some(e=>e.type==="view")).map(b=>b.path),["/loja-2","/criacao-de-sites"]);
+  const visit=browser({path:"/exemplo-privado?token=segredo",missing:true});
+  assert.equal(visit.sent[0].path,"/404");
+  assert.doesNotMatch(JSON.stringify(visit.sent),/exemplo-privado|segredo/);
+  for(const path of ["/admin/metricas","/api/teste","/laboratorio/exemplo","/design-system"]){
+    assert.equal(browser({path,missing:true}).sent.length,0);
+  }
+  assert.equal(browser({path:"/usuario/1234"}).sent.length,0);
+});
+
+test("site externo limita a coleta às páginas configuradas e não envia cookies",()=>{
+  const {sent}=browser({path:"/loja-2",external:true});
+  assert.equal(sent[0].endpoint,"https://www.sysney.com/api/analytics");
+  assert.equal(sent[0].credentials,"omit");
+  assert.equal(browser({path:"/portfolio/russ",external:true}).sent.length,0);
 });

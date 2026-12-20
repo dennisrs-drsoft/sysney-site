@@ -106,7 +106,7 @@ function Beacon() {
 }
 
 export default function NotFound() {
-  return <main className={styles.page}>
+  return <main className={styles.page} data-analytics-not-found="">
     <header className={styles.header}>
       <Link href="/" className={styles.brand} aria-label="SYSNEY · Página inicial">
         <Image src="/sysney-cisne.svg" width={33} height={40} alt="" unoptimized/>
