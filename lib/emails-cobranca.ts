@@ -12,7 +12,7 @@ export function exigeBoleto(e: Pick<EmailCobranca,"formaPagamento"|"regularizaca
 export type AnexoEmail = { tipo: "nota" | "xml" | "boleto" | "ordem-servico"; nome: string; blob: string; tamanho: number };
 export const nomesAnexos = {nota:"Nota fiscal (PDF)",xml:"XML da nota",boleto:"Boleto","ordem-servico":"Ordem de serviço"};
 export const mimeAnexo = (a:Pick<AnexoEmail,"tipo">) => a.tipo === "xml" ? "application/xml" : "application/pdf";
-export type TentativaEmail = { id: string; data: string; destino: string; cc?: string; bcc?: string; remetente?: string; assunto: string; html: string; status: "processando" | "aceito" | "incerto"; messageId?: string; documentoConciliacaoPix?: string };
+export type TentativaEmail = { id: string; provedor?: "sisblink"; resultadoGateway?: "conflict" | "rejected" | "unknown"; data: string; destino: string; cc?: string; bcc?: string; remetente?: string; assunto: string; html: string; status: "processando" | "aceito" | "incerto"; messageId?: string; documentoConciliacaoPix?: string };
 export type EmailCobranca = {
   pixRecebido?: PixRecebido;
   regularizacao?: RegularizacaoDocumental;

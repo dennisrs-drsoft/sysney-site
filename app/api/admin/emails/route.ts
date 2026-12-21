@@ -4,6 +4,7 @@ import { DefaultAzureCredential } from "@azure/identity";
 import { SecretClient } from "@azure/keyvault-secrets";
 import { BlobServiceClient } from "@azure/storage-blob";
 import { randomUUID, createHash } from "node:crypto";
+import { gatewayEnabled, gatewayConfigured, gatewaySender, prepareMessage, lookupMessage } from "@/lib/service-mail.server";
 import { assinaturaEnvio } from "@/lib/aprovacao-envio";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -31,18 +32,20 @@ async function guardar(e: EmailCobranca, etag?: string) {
   if (etag) await table().updateEntity(row, "Replace", { etag }); else await table().createEntity(row);
 }
 async function mailConfig(empresa: "sysney" | "drsoft") {
-  const key = process.env.SENDGRID_API_KEY || (await vault().getSecret("financeiro-sendgrid-api-key")).value;
-  const from = empresa === "sysney"
+  const gateway = gatewayEnabled();
+  if (gateway && !gatewayConfigured()) throw new Error("Gateway de e-mail indisponível.");
+  const key = gateway ? undefined : process.env.SENDGRID_API_KEY || (await vault().getSecret("financeiro-sendgrid-api-key")).value;
+  const from = gateway ? gatewaySender : empresa === "sysney"
     ? process.env.SENDGRID_FROM_EMAIL_SYSNEY || "financeiro@sysney.com"
     : process.env.SENDGRID_FROM_EMAIL_DRSOFT || "financeiro@drsoftinformatica.com";
-  if (!key || !emailsValidos(from) || destinatarios(from).length !== 1) throw new Error("Remetente de e-mail não configurado.");
+  if ((!gateway && !key) || !emailsValidos(from) || destinatarios(from).length !== 1) throw new Error("Remetente de e-mail não configurado.");
   let auditoria = "";
   try {
     const configs = new TableClient(`https://${conta()}.table.core.windows.net`, "AdminConfiguracoes", cred);
     auditoria = (await configs.getEntity<{email:string}>("email-auditoria", "padrao")).email.trim();
   } catch(e) { if ((e as {statusCode?:number}).statusCode !== 404) throw e; }
   if (auditoria && (!emailsValidos(auditoria) || destinatarios(auditoria).length !== 1)) throw new Error("E-mail de auditoria inválido.");
-  return { key, from, auditoria };
+  return { gateway, key, from, auditoria };
 }
 function validarEnvio(e: EmailCobranca) {
   validarModeloEmail(e);
@@ -62,9 +65,10 @@ async function pacote(e: EmailCobranca) {
   const config = await mailConfig(e.empresa);
   if(e.aviso)config.auditoria=AUDITORIA_AVISOS;
   const buffers = await Promise.all(e.anexos.map(a => container().getBlockBlobClient(a.blob).downloadToBuffer()));
-  const logo = await readFile(join(process.cwd(), "public", "logo.png"));
+  const logoUrl = config.gateway ? "https://www.sysney.com/logo.png" : "cid:logo-sysney";
+  const logo = config.gateway ? Buffer.from(logoUrl) : await readFile(join(process.cwd(), "public", "logo.png"));
   const hash = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-  return { config, logo, buffers, hash:assinaturaEnvio(e,config.from,hash(logo),buffers.map(hash),config.auditoria) };
+  return { config, logo, logoUrl, buffers, hash:assinaturaEnvio(e,config.from,hash(logo),buffers.map(hash),config.auditoria,logoUrl) };
 }
 async function hashDocumentos(e: EmailCobranca) {
   validarDocumentosEmail(e);
@@ -134,6 +138,15 @@ export async function GET(req: NextRequest) {
     const empresa = emp(req);
     const id = req.nextUrl.searchParams.get("id");
     const tipo = req.nextUrl.searchParams.get("anexo");
+    const operationId = req.nextUrl.searchParams.get("operationId");
+    if (operationId !== null) {
+      if (!id || !idValido(operationId)) return reply({ erro: "Informe a mensagem e a operação." }, 400);
+      const { email } = await ler(empresa, id);
+      const known = email.tentativas.some(t => t.provedor === "sisblink" && t.id === operationId);
+      if (!known) return reply({ erro: "Tentativa não encontrada." }, 404);
+      const status = await lookupMessage(operationId);
+      return reply({ operationId, status }, status === "absent" ? 404 : 200);
+    }
     if (id && tipo) {
       const { email } = await ler(empresa, id);
       const a = email.anexos.find(x => x.tipo === tipo);
@@ -370,7 +383,7 @@ export async function POST(req: NextRequest) {
     if(email.aviso)await conferirFluxo(email);
     const { config, logo } = material;
     const anexos = email.anexos.map((a,i) => ({ content:material.buffers[i].toString("base64"), filename:a.nome, type:mimeAnexo(a), disposition:"attachment" }));
-    const html = htmlEmail(email, "cid:logo-sysney");
+    const html = htmlEmail(email, material.logoUrl);
     const visiveis = new Set([...destinatarios(email.para), ...destinatarios(email.cc)].map(v=>v.toLowerCase()));
     const bcc = config.auditoria && !visiveis.has(config.auditoria.toLowerCase()) ? config.auditoria : "";
     const assunto = resolverTextoEmail(email.assunto,email);
@@ -381,23 +394,48 @@ export async function POST(req: NextRequest) {
       const documento = plano.documento.replace(/\D/g, "");
       if (/^(?:\d{11}|\d{14})$/.test(documento)) tentativa.documentoConciliacaoPix = documento;
     }
+    const send = config.gateway ? prepareMessage({
+      operationId: tentativa.id,
+      to: destinatarios(email.para),
+      cc: destinatarios(email.cc),
+      bcc: bcc ? [bcc] : [],
+      subject: assunto, text: "", html,
+      replyTo: email.responderPara?.trim() || null,
+      attachments: anexos.map(a => ({ name: a.filename, contentType: a.type, contentInBase64: a.content })),
+    }) : null;
+    if (send) tentativa.provedor = "sisblink";
     email.tentativas.push(tentativa); email.status = "enviando"; email.atualizadoEm = tentativa.data;
     await guardar(email, etag);
     // O bloqueio persistente impede reenvio em caso de queda ou resposta ambígua.
     let messageId = "";
     try {
-      const response = await fetch("https://api.sendgrid.com/v3/mail/send", {
-        method: "POST", signal: AbortSignal.timeout(25000), headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ personalizations: [{ to: destinatarios(email.para).map(email => ({ email })), ...(email.cc ? { cc: destinatarios(email.cc).map(email => ({ email })) } : {}), ...(bcc ? {bcc:[{email:bcc}]} : {}) }],
-          from: { email: config.from, name: `${empresa.toUpperCase()} — Financeiro` }, reply_to: { email: email.responderPara }, subject: assunto,
-          content: [{ type: "text/html", value: html }], attachments: [...anexos, { content: logo.toString("base64"), filename: "logo-sysney.png", type: "image/png", disposition: "inline", content_id: "logo-sysney" }],
-          tracking_settings: { click_tracking: { enable: false }, open_tracking: { enable: false } } }),
-      });
-      if (response.status !== 202) throw new Error("Envio não confirmado.");
-      messageId = response.headers.get("x-message-id") || "";
+      if (send) {
+        const status = await send();
+        if (status !== "accepted") {
+          tentativa.resultadoGateway = status;
+          throw new Error("Envio sem aceite.");
+        }
+        messageId = tentativa.id;
+      } else {
+        const response = await fetch("https://api.sendgrid.com/v3/mail/send", {
+          method: "POST", signal: AbortSignal.timeout(25000), headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ personalizations: [{ to: destinatarios(email.para).map(email => ({ email })), ...(email.cc ? { cc: destinatarios(email.cc).map(email => ({ email })) } : {}), ...(bcc ? {bcc:[{email:bcc}]} : {}) }],
+            from: { email: config.from, name: `${empresa.toUpperCase()} — Financeiro` }, reply_to: { email: email.responderPara }, subject: assunto,
+            content: [{ type: "text/html", value: html }], attachments: [...anexos, { content: logo.toString("base64"), filename: "logo-sysney.png", type: "image/png", disposition: "inline", content_id: "logo-sysney" }],
+            tracking_settings: { click_tracking: { enable: false }, open_tracking: { enable: false } } }),
+        });
+        if (response.status !== 202) throw new Error("Envio não confirmado.");
+        messageId = response.headers.get("x-message-id") || "";
+      }
     } catch {
       const lock = await ler(empresa, email.id); tentativa.status = "incerto"; email.status = "incerto";
       await guardar(email, lock.etag);
+      if (send) {
+        const status = tentativa.resultadoGateway;
+        const motivo = status === "conflict" ? "Conflito de operação." : status === "rejected" ? "Envio rejeitado." : "Resultado incerto.";
+        return reply({ erro: motivo + " Confira a operação " + tentativa.id + " antes de qualquer reenvio.", email },
+          status === "conflict" ? 409 : status === "rejected" ? 502 : 503);
+      }
       return reply({ erro: "O provedor não confirmou o resultado. Consulte o histórico no SendGrid antes de tentar outro envio para evitar duplicidade.", email }, 502);
     }
     const lock = await ler(empresa, email.id);

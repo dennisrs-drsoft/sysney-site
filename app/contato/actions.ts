@@ -1,5 +1,6 @@
 "use server";
 
+import { contactOperationId, gatewayEnabled, prepareMessage } from "@/lib/service-mail.server";
 import sgMail from "@sendgrid/mail";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -115,15 +116,9 @@ export async function enviarContato(formData: FormData) {
     redirect("/contato?erro=verificacao");
   }
 
-  const apiKey = process.env.SENDGRID_API_KEY;
-  const fromEmail = process.env.SENDGRID_FROM_EMAIL;
-  const toEmail = process.env.SENDGRID_TO_EMAIL;
-
-  if (!apiKey || !fromEmail || !toEmail) {
-    throw new Error("Configuração de e-mail incompleta no servidor.");
-  }
-
-  sgMail.setApiKey(apiKey);
+  const gateway = gatewayEnabled();
+  const toEmail = gateway ? process.env.SISBLINK_CONTACT_TO || process.env.SENDGRID_TO_EMAIL : process.env.SENDGRID_TO_EMAIL;
+  if (!toEmail) throw new Error("Destinatário de contato não configurado.");
 
   const tituloLead = origem === "remodelacao-de-sites" ? "Remodelação de site SYSNEY" : ["criacao-de-sites", "home-encerramento-sites"].includes(origem) ? "Orçamento de site SYSNEY" : "Novo lead SISBlink";
   const assunto = `${tituloLead} - ${empresa.replace(/[\r\n]+/g, " ")}`;
@@ -185,14 +180,22 @@ ${mensagem}
     </div>
   `;
 
-  await sgMail.send({
-    to: toEmail,
-    from: fromEmail,
-    replyTo: email,
-    subject: assunto,
-    text: texto,
-    html,
-  });
+  const content = { replyTo: email, subject: assunto, text: texto, html };
+  if (gateway) {
+    const operationId = contactOperationId(turnstileToken);
+    const send = prepareMessage({ ...content, operationId, to: [toEmail], cc: [], bcc: [], attachments: [] });
+    const status = await send();
+    if (status !== "accepted") {
+      console.error("Contato SYSNEY sem confirmação", { operationId, status });
+      throw new Error("Não foi possível confirmar o envio do contato.");
+    }
+  } else {
+    const apiKey = process.env.SENDGRID_API_KEY;
+    const from = process.env.SENDGRID_FROM_EMAIL;
+    if (!apiKey || !from) throw new Error("Configuração de e-mail incompleta no servidor.");
+    sgMail.setApiKey(apiKey);
+    await sgMail.send({ ...content, to: toEmail, from });
+  }
 
   redirect("/contato?enviado=1");
 }

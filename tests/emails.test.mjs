@@ -24,6 +24,7 @@ for(const [name,target] of Object.entries({
   "@azure/storage-blob":uri("export class BlobServiceClient {getContainerClient(){return {getBlockBlobClient:()=>({downloadToBuffer:async()=>Buffer.from('%PDF-test'),uploadData:async()=>{}})}}}"),
   "../_auth":uri("export const usuarioAdministrador=r=>r.headers.get('x-test-auth')==='yes'"),
   "../_remote":uri("export const encaminharAdmin=async()=>null"),
+  "@/lib/service-mail.server":uri(compile("../lib/service-mail.server.ts")),
   "@/lib/emails-cobranca":emailModel,
   "@/lib/cobrancas":model,
   "@/lib/aprovacao-envio":approvalModel,
@@ -42,7 +43,86 @@ test("resumo financeiro exige administrador e não expõe HTML, destinatários o
   const anon = request(null, "sysney", { "x-test-auth": "no" }); anon.nextUrl.searchParams.set("resumo", "financeiro");
   assert.equal((await GET(anon)).status, 401);
 });
+process.env.SISBLINK_MAIL_ENABLED="false";
 process.env.ADMIN_STORAGE_ACCOUNT="test";
+test("gateway financeiro conserva aprovação, trava, documentos e consulta segregada por empresa", async t => {
+  const address = "dennis@sysney.com";
+  const sender = "naoresponder@sisblink.com";
+  const endpoint = "https://api.sisblink.com/api/service-mail/v1/messages";
+  const calls = [];
+  const previousToken = process.env.SISBLINK_MAIL_TOKEN;
+  process.env.SISBLINK_MAIL_TOKEN = (await import("node:crypto")).randomBytes(32).toString("base64");
+  process.env.SISBLINK_MAIL_ENABLED = "true";
+  const keys = [];
+  t.after(() => {
+    process.env.SISBLINK_MAIL_ENABLED = "false";
+    if (previousToken === undefined) delete process.env.SISBLINK_MAIL_TOKEN;
+    else process.env.SISBLINK_MAIL_TOKEN = previousToken;
+    for (const key of keys) records.delete(key);
+  });
+  let code;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const payload = options.body ? JSON.parse(options.body) : undefined;
+    calls.push({ url, method: options.method, payload, locked: JSON.parse(records.get(keys.at(-1)).json) });
+    if (options.method === "GET") return Response.json({status:"pending"});
+    return Response.json({ operationId: payload.operationId, status: "accepted" }, { status: code });
+  });
+  for (const [company, response] of [["sysney",202],["drsoft",503],["sysney",409],["drsoft",502]]) {
+    code = response;
+    const draft = { ...novoEmail(company,"Teste"), para:address, responderPara:address,
+      competencia:"2026-10", centavos:10000, vencimento:"2026-10-15" };
+    const saved = await POST(request({acao:"salvar",email:draft},company));
+    const {email} = await saved.json();
+    const key = "AdminDocumentos:emails-" + company + ":" + email.id;
+    keys.push(key);
+    email.anexos = ["nota","boleto"].map(tipo => ({tipo,nome:tipo+".pdf",blob:"test/"+tipo,tamanho:10}));
+    records.get(key).json = JSON.stringify(email);
+    const review = (remetente) => POST(request({acao:"revisar",id:email.id,atualizadoEm:email.atualizadoEm,remetente},company));
+    assert.equal((await review(address)).status,400);
+    const approved = (await (await review(sender)).json()).email;
+    const send = () => POST(request({acao:"enviar",id:email.id,atualizadoEm:approved.atualizadoEm},company));
+    const count = calls.length;
+    process.env.SISBLINK_MAIL_ENABLED = "false";
+    assert.equal((await send()).status,400);
+    assert.equal(calls.length,count);
+    process.env.SISBLINK_MAIL_ENABLED = "true";
+    const result = await send();
+    assert.equal(result.status,code === 202 ? 200 : code);
+    const sent = (await result.json()).email;
+    assert.equal(sent.status,code === 202 ? "aceito" : "incerto");
+    const attempt = sent.tentativas[0];
+    const {url,method,payload,locked} = calls.at(-1);
+    assert.equal(url,endpoint);
+    assert.equal(method,"POST");
+    assert.equal(locked.status,"enviando");
+    assert.equal(locked.tentativas[0].id,payload.operationId);
+    assert.equal(payload.operationId,attempt.id);
+    assert.equal(attempt.remetente,sender);
+    assert.deepEqual(payload.to,[address]);
+    assert.deepEqual(payload.cc,[]);
+    assert.deepEqual(payload.bcc,[]);
+    assert.equal(payload.replyTo,address);
+    assert.doesNotMatch(payload.html,/cid:/);
+    assert.equal(payload.html,attempt.html);
+    assert.deepEqual(payload.attachments.map(a=>a.name),["nota.pdf","boleto.pdf"]);
+    assert.equal(Buffer.from(payload.attachments[0].contentInBase64,"base64").toString(),"%PDF-test");
+    assert.equal((await send()).status,400);
+    assert.equal(calls.length,count+1);
+    const consult = (operationId) => {
+      const req = request(null,company);
+      req.nextUrl.searchParams.set("id",email.id);
+      req.nextUrl.searchParams.set("operationId",operationId);
+      return GET(req);
+    };
+    assert.equal((await consult(crypto.randomUUID())).status,404);
+    assert.equal(calls.length,count+1);
+    assert.equal((await (await consult(attempt.id)).json()).status,"pending");
+    assert.equal(calls.at(-1).method,"GET");
+    assert.equal(calls.at(-1).url,endpoint+"/"+attempt.id);
+    assert.equal(calls.length,count+2);
+  }
+});
+
 test("desconto é validado no servidor antes de salvar",async()=>{
  const base={...novoEmail("drsoft","Teste"),centavos:350000,descontoCentavos:25000,descontoMotivo:"Condição comercial aprovada"};
  const ok=await POST(request({acao:"salvar",email:base},"drsoft"));

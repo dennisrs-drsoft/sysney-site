@@ -1,3 +1,4 @@
+import { gatewayConfigured, gatewayEnabled } from "@/lib/service-mail.server";
 import { NextRequest, NextResponse } from "next/server";
 import { usuarioAdministrador } from "../_auth";
 import { encaminharAdmin } from "../_remote";
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
         },
       },
       armazenamento: todasDefinidas(["ADMIN_DATABASE_URL"]),
-      email: todasDefinidas(["SENDGRID_API_KEY", "SENDGRID_FROM_EMAIL"]),
+      email: gatewayEnabled() ? gatewayConfigured() : todasDefinidas(["SENDGRID_API_KEY", "SENDGRID_FROM_EMAIL"]),
     },
     {
       headers: {
