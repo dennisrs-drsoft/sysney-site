@@ -98,7 +98,7 @@ export function Cobrancas({ empresa, clientes }: { empresa: Empresa; clientes: C
         <button className={button} onClick={() => setNovo(!novo)}>{novo ? "Fechar cadastro" : "Cadastrar mensalidade"}</button>
       </div>
     </section>
-    <details className={dadosStyles.shortcuts}><summary>Integração e confirmações de envio e pagamento</summary><p className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">Os envios da fila aceitos pelo SendGrid aparecem automaticamente aqui; isso não confirma entrega ou leitura. Registrar envio manual não envia e-mail; registrar pagamento não consulta o banco.</p></details>
+    <details className={dadosStyles.shortcuts}><summary>Integração e confirmações de envio e pagamento</summary><p className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">Quando o serviço de e-mail aceita uma mensagem da fila, o envio aparece aqui automaticamente. O aceite não confirma entrega nem leitura. Registrar um envio manual não dispara um e-mail. Registrar um pagamento não consulta o banco.</p></details>
     <MensagemAdmin mensagem={erro} aoFechar={()=>setErro("")} titulo="Não foi possível concluir a operação" subtitulo="Confira o motivo e consulte os registros salvos" tom="erro" acao={()=>void carregar()} rotuloAcao="Atualizar acompanhamento" observacao="Atualizar apenas consulta os registros; não repete um pagamento, envio ou alteração."/>
     <MensagemAdmin mensagem={aviso} aoFechar={()=>setAviso("")} titulo="Registro salvo" subtitulo="Histórico de acompanhamento atualizado"/>
     {novo && <form onSubmit={criarPlano} className="rounded-3xl border border-slate-200 bg-white p-6">
