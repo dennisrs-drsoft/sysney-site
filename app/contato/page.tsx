@@ -6,6 +6,7 @@ import Link from "next/link";
 import Script from "next/script";
 import type { Metadata } from "next";
 import { AntiBotFields } from "./anti-bot-fields";
+import { mensagemDoPlano } from "../criacao-de-sites/planos";
 import { enviarContato } from "./actions";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ type Props = {
     enviado?: string;
     origem?: string;
     interesse?: string;
+    plano?: string;
     erro?: string;
   }>;
 };
@@ -244,6 +246,7 @@ export default async function ContatoPage({ searchParams }: Props) {
 
               <textarea
                 name="mensagem"
+                defaultValue={criacaoSites && !remodelacao ? mensagemDoPlano(params?.plano) : undefined}
                 required
                 maxLength={4000}
                 placeholder={criacaoSites ? "Conte sobre sua empresa e o que deseja no site *" : "Conte o que precisa organizar e quais recursos gostaria de conhecer *"}

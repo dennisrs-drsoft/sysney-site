@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { portfolioDemos } from "../../../lib/portfolio-demos";
+import { mensalidades, projetos } from "../../criacao-de-sites/planos";
 import "./sites-lab.css";
 
 const projects = [
@@ -251,23 +252,75 @@ function MiniSiteShowcase() {
   </section>;
 }
 
-const plans = [
-  { name: "Mini-site para link na bio", price: "R$ 1.120", scope: "Uma página compacta com apresentação, links, horários e contato.", cta: "Quero um mini-site" },
-  { name: "Página de venda", price: "R$ 1.381,10", scope: "Uma página focada em uma oferta, com apresentação, prova e chamada para contato.", cta: "Quero uma página de venda" },
-  { name: "Site institucional ou remodelação", price: "R$ 3.150", scope: "Estrutura para apresentar a empresa, seus serviços e os caminhos de contato, com escopo definido na proposta.", cta: "Quero falar sobre meu site" },
-];
+function PlanIllustration({ id }: { id: (typeof projetos)[number]["id"] }) {
+  const artwork = {
+    "mini-site": <><rect x="16" y="2" width="25" height="38" rx="5" /><path d="M25 6h7M26 36h5" /><g className="sl-accent"><circle cx="28.5" cy="14" r="4" /><path d="M22 23h13m-13 6h13" /></g></>,
+    "landing-page": <><rect x="4" y="5" width="47" height="31" rx="4" /><path d="M4 13h47M10 9h1m4 0h1M11 20h13m-13 5h8" /><path className="sl-accent" d="m32 21 17 7-7 2 5 7-4 3-5-7-4 5Z" /></>,
+    institucional: <><path d="M10 29H8a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4h29a4 4 0 0 1 4 4v2M4 9h29" /><rect x="12" y="11" width="40" height="28" rx="4" /><path d="M12 18h40" /><path className="sl-accent" d="M19 24h10v9H19zM35 25h10m-10 6h7" /></>,
+    experiencia: <><path d="m4 21 24 12 24-12M4 28l24 12 24-12" /><path className="sl-accent" d="m4 14 24-12 24 12-24 12zM21 14l7-3.5 7 3.5-7 3.5z" /></>,
+  };
+  return <svg viewBox="0 0 56 42" width="56" height="42" aria-hidden="true" className="sl-plan-art"
+    fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    {artwork[id]}
+  </svg>;
+}
+
+function planContact(id: string) {
+  return `/contato?interesse=criacao-de-sites&origem=criacao-de-sites&plano=${id}`;
+}
 
 function SitePlans() {
-  return <section id="planos" className="sl-plans">
+  useEffect(() => {
+    // Re-align direct links after the gallery and stories measure their scroll tracks.
+    const hash = location.hash;
+    if (hash !== "#planos" && hash !== "#mensalidades") return;
+    let cancelled = false;
+    void document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!cancelled && location.hash === hash) {
+        document.querySelector(hash)?.scrollIntoView({ behavior: "instant" });
+      }
+    })));
+    return () => { cancelled = true; };
+  }, []);
+
+  return <section id="planos" className="sl-plans" aria-labelledby="sl-plans-title">
     <div className="sl-wrap">
-      <h2>Escolha o formato<br /><em>para o seu projeto.</em></h2>
-      <div className="sl-plan-list">{plans.map(plan => <article key={plan.name}>
-        <h3>{plan.name}</h3>
-        <p className="sl-plan-price"><small>A partir de</small><strong>{plan.price}</strong></p>
-        <p>{plan.scope}</p>
-        <Link className="sl-button" href={contact}>{plan.cta} <Arrow /></Link>
-      </article>)}</div>
-      <p className="sl-plan-note">Valores de criação conforme o escopo. Hospedagem, domínio, manutenção e integrações são definidos na proposta.</p>
+      <header className="sl-plans-heading">
+        <h2 id="sl-plans-title">Escolha o formato<br /><em>para o seu projeto.</em></h2>
+        <div>
+          <p>Você paga uma vez pela criação do site. Depois, decide se quer acompanhamento.</p>
+          <a href="#mensalidades">Ver mensalidades opcionais <Arrow down /></a>
+        </div>
+      </header>
+      <div className="sl-plan-list">
+        {projetos.map(plan => <article key={plan.id}>
+          <PlanIllustration id={plan.id} />
+          <h3>{plan.nome}</h3>
+          <p className="sl-plan-price"><small>A partir de</small><strong>R$ {plan.preco}</strong></p>
+          <p className="sl-plan-description">{plan.resumo}</p>
+          <ul>{plan.itens.map(item => <li key={item}>
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none">
+              <path d="m2 8 4 4 8-8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>{item}
+          </li>)}</ul>
+          <Link className="sl-button" href={planContact(plan.id)}>{plan.acao} <Arrow /></Link>
+        </article>)}
+      </div>
+      <p className="sl-plan-note">A proposta detalha o valor final, o prazo e os custos de domínio, hospedagem e integrações.</p>
+      <section id="mensalidades" className="sl-monthly" aria-labelledby="sl-monthly-title">
+        <header>
+          <h2 id="sl-monthly-title">Acompanhamento<br /><em>mensal opcional.</em></h2>
+          <p>De onde vêm as visitas? Quantas pessoas clicam no WhatsApp? Os planos Profissional e Performance mostram esses dados no painel de audiência.</p>
+        </header>
+        <ul>{mensalidades.map(plan => <li key={plan.id}>
+          <Link href={planContact(plan.id)} aria-label={`Consultar plano ${plan.nome} por R$ ${plan.preco} por mês`}>
+            <h3>{plan.nome}</h3>
+            <span>R$ {plan.preco}<small>/mês</small></span>
+            <p>{plan.resumo}</p>
+            <Arrow />
+          </Link>
+        </li>)}</ul>
+      </section>
     </div>
   </section>;
 }
@@ -697,7 +750,7 @@ export default function SitesLab() {
     <a className="sl-skip" href="#portfolio">Pular apresentação</a>
     <header className="sl-nav">
       <Link href="/" aria-label="SYSNEY, página inicial"><Image src="/sysney-logo.svg" alt="SYSNEY" width={104} height={102} priority /></Link>
-      <nav aria-label="Navegação do laboratório"><a href="#sl-projects">Projetos</a><a href="#portfolio">Demonstrações</a><a href="#sl-method">Como criamos</a></nav>
+      <nav aria-label="Criação de sites"><a href="#sl-projects">Projetos</a><a href="#portfolio">Demonstrações</a><a href="#sl-method">Como criamos</a><a href="#planos">Planos</a></nav>
       <Link className="sl-nav-cta" href={contact}>Vamos criar <Arrow /></Link>
     </header>
 
@@ -707,7 +760,7 @@ export default function SitesLab() {
         <div className="sl-gallery-texture" aria-hidden="true" />
         <div className="sl-hero-copy">
           <h1>Sua empresa<br />já tem valor.<br /><em>Faça isso<br /> aparecer.</em></h1>
-          <p>Sites com IA, direção criativa e experiência em tecnologia. Para apresentar sua empresa à altura do que ela entrega.</p>
+          <p>Seu site com a identidade da sua marca. Mostre o que você faz e facilite o primeiro contato com seus clientes.</p>
           <Link className="sl-button" href={contact}>Quero criar meu site <Arrow /></Link>
           <a className="sl-text-link" href="#sl-projects">Conheça nossos projetos <Arrow down /></a>
         </div>
@@ -798,7 +851,7 @@ export default function SitesLab() {
       ["Preciso ter os textos e as imagens?", "Podemos apoiar a organização e a produção do conteúdo. Você fornece as informações corretas sobre sua empresa e aprova o material. Fotos e identidade disponíveis ajudam a dar personalidade ao projeto."],
       ["Todo projeto fica pronto em três dias?", "Esse prazo se aplica a sites de escopo simples, após aprovação e recebimento dos materiais e acessos. Funcionalidades próprias, integrações e animações exclusivas são avaliadas na proposta."],
       ["O site será igual a um modelo pronto?", "O projeto considera sua identidade, seu público e seu conteúdo. A IA apoia a produção; as escolhas e a revisão são conduzidas pela SYSNEY."],
-      ["Hospedagem, domínio e manutenção estão incluídos?", "A proposta informa o que está incluído, os serviços recorrentes e os custos de terceiros. Se você já tem domínio ou hospedagem, avaliamos como aproveitar a estrutura existente."],
+      ["Preciso contratar uma mensalidade?", "Não. Você pode contratar só a criação. Se já tem domínio ou hospedagem, avaliamos como aproveitá-los. Os três planos mensais incluem hospedagem, SSL e monitoramento. Combinamos os limites de manutenção e os custos do domínio na proposta."],
       ["Posso ver antes de publicar?", "Sim. Apresentamos uma prévia para avaliação. O escopo e as rodadas de ajustes são combinados na proposta antes do início."],
     ].map(([question, answer], index) => <details key={question}><summary><small>{["Materiais", "Prazo", "Design", "Serviços", "Aprovação"][index]}</small>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div></section>
 

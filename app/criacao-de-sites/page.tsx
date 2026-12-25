@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import SitesLab from "../laboratorio/sites-com-ia/sites-lab";
 
-const title = "Criação de sites com IA | SYSNEY";
-const description = "Crie ou remodele seu site com IA, direção criativa e revisão humana. Conheça os projetos e planos da SYSNEY.";
+const title = "Criação de sites e planos | SYSNEY";
+const description = "Compare mini-sites, landing pages, sites institucionais e experiências digitais da SYSNEY. Conheça o portfólio e as opções de acompanhamento mensal.";
 const canonical = "https://www.sysney.com/criacao-de-sites";
 
 export const metadata: Metadata = {

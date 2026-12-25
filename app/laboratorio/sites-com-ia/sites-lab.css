@@ -443,15 +443,161 @@
 .sl-mini-rail button,.sl-mini-rail a{width:38px;height:38px;border-radius:50%;background:#284c63;color:#eafaff}
 .sl-post-mini-link{display:flex;align-items:center;gap:8px;width:fit-content;margin-top:8px;color:#15577c;text-decoration:underline!important}
 .sl-post-mini-link .sl-arrow{width:16px;height:16px}
-.sl-plans{background:#102c3e}
-.sl-plan-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:32px}
-.sl-plan-list article{display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-width:0;padding:clamp(16px,2.5vw,30px);border:1px solid #93c9df65;border-radius:14px;background:linear-gradient(145deg,#27546b,#132e42)}
-.sl-plan-list h3{font-size:clamp(19px,2.3vw,32px)}
-.sl-plan-price small,.sl-plan-price strong{display:block}
-.sl-plan-price strong{font-size:clamp(28px,3.7vw,52px);color:#a7edeb;line-height:1.15}
-.sl-plan-list article>.sl-button{margin-top:auto}
-.sl-plan-note{margin-top:20px;color:#bfdce6;font-size:13px}
-@media(max-width:759px){.sl-mini-layout,.sl-plan-list{grid-template-columns:1fr}.sl-mini-reel{width:min(68%,230px)}}
+.sl-plans {
+  background:#102c3e;
+  padding-block:clamp(52px,5vw,80px);
+  --sl-plan-rule:#95c9df52;
+  --sl-plan-accent:#a7edeb;
+}
+.sites-lab .sl-plans :focus-visible { outline:2px solid var(--sl-plan-accent); outline-offset:4px }
+.sites-lab :is(.sl-plans,.sl-monthly)[data-visible=true] h2 em {
+  --ink-one:#9ee9e7;
+  --ink-two:#a7d9ff;
+  --ink-three:#cbb7ff;
+}
+.sl-plans-heading { display:flex; align-items:end; justify-content:space-between; gap:24px }
+.sl-plans-heading div { max-width:36ch }
+.sl-plans-heading p,.sl-monthly header p { color:#cee4ef; line-height:1.65 }
+.sl-plans-heading a {
+  display:inline-flex;
+  align-items:center;
+  gap:12px;
+  min-height:44px;
+  margin-top:4px;
+  font-size:15px;
+  font-weight:650;
+  color:var(--sl-plan-accent);
+  border-bottom:1px solid var(--sl-plan-rule);
+}
+.sl-plans-heading a:hover { border-color:currentColor }
+.sl-plan-list {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:clamp(12px,1.1vw,20px);
+  margin-top:clamp(28px,3vw,44px);
+}
+.sl-plan-list article {
+  display:flex;
+  flex-direction:column;
+  align-items:start;
+  padding:clamp(18px,1.65vw,28px);
+  border:1px solid var(--sl-plan-rule);
+  border-radius:14px;
+  background:linear-gradient(145deg,#214960,#132f43);
+}
+.sl-plan-art { color:#a1cfed; margin:0 0 18px -3px }
+.sl-plan-art .sl-accent,.sl-plan-list li svg { color:var(--sl-plan-accent) }
+.sl-plans h3 { font-size:clamp(22px,1.79vw,30px); font-weight:600; line-height:1.22 }
+.sl-plan-price { margin-block:20px 12px }
+.sl-plan-price small { display:block; font-size:13px; color:#c2dce9 }
+.sl-plan-price strong,.sl-monthly a>span {
+  display:block;
+  font-size:clamp(36px,3vw,50px);
+  font-weight:650;
+  letter-spacing:-.035em;
+  color:var(--sl-plan-accent);
+  line-height:1.15;
+  white-space:nowrap;
+}
+.sl-plans .sl-plan-description { line-height:1.5; font-size:clamp(15px,1.1vw,17px); text-wrap:pretty }
+.sl-plan-list ul {
+  display:grid;
+  align-content:start;
+  width:100%;
+  border-top:1px solid var(--sl-plan-rule);
+  padding-top:18px;
+  margin-block:18px 24px;
+  gap:10px;
+}
+.sl-plan-list li { display:flex; gap:8px; font-size:14px; color:#d6ebf3; line-height:1.45 }
+.sl-plan-list li svg { flex:none; margin-top:2px }
+.sl-plan-list article>.sl-button {
+  width:100%;
+  margin-top:auto;
+  gap:6px;
+  padding:12px;
+  min-height:48px;
+  background:#0a2435;
+  color:#cbf7f8;
+  font-size:clamp(13px,1vw,15px);
+}
+.sl-plans .sl-arrow { width:20px; height:20px }
+.sl-plan-list article:is(:hover,:focus-within) { border-color:var(--sl-plan-accent) }
+.sl-plan-list article:is(:hover,:focus-within) .sl-button { background:var(--sl-plan-accent); color:var(--sl-ink) }
+.sl-plan-note { margin-top:20px; color:#bfdce6; font-size:14px }
+.sl-monthly {
+  margin-top:clamp(44px,5vw,84px);
+  border-top:1px solid var(--sl-plan-rule);
+  padding-top:clamp(40px,4vw,64px);
+  display:grid;
+  grid-template-columns: 2fr 3fr;
+  gap:6%;
+}
+.sl-plans .sl-monthly h2 { font-size:clamp(34px,3.5vw,58px) }
+.sl-monthly header p { margin-top:20px; max-width:42ch }
+.sl-monthly li+li { border-top:1px solid var(--sl-plan-rule) }
+.sl-monthly a {
+  display:grid;
+  grid-template-columns:1fr auto auto;
+  align-items:center;
+  gap:6px 24px;
+  padding:24px 4px;
+}
+.sl-monthly li:first-child a { padding-top:0 }
+.sl-monthly a>span { font-size:clamp(24px,2vw,34px) }
+.sl-monthly a small { font-size:15px; letter-spacing:normal; font-weight:500 }
+.sl-monthly a p { grid-column:1; line-height:1.55; color:#cde4f0; font-size:15px }
+.sl-monthly a .sl-arrow,.sl-monthly a>span { grid-row:1 / 3 }
+.sl-monthly a>span { grid-column:2 }
+.sl-monthly a .sl-arrow { grid-column:3 }
+.sl-monthly a:is(:hover,:focus-visible) { color:var(--sl-plan-accent) }
+@media(prefers-reduced-motion:no-preference){
+  .sl-plan-list article,.sl-plan-list .sl-button,.sl-monthly a { transition:color .25s,background-color .25s,border-color .25s }
+  .sl-plans .sl-arrow,.sl-plan-art .sl-accent { transition:transform .32s cubic-bezier(.2,.8,.2,1) }
+  .sl-plans a:is(:hover,:focus-visible) .sl-arrow { transform:translate(2px,-2px) }
+  .sl-plan-list article:is(:hover,:focus-within) .sl-accent { transform:translateY(-2px) }
+}
+@media(min-width:640px){
+  .sl-plan-list article { display:grid; grid-row:span 6; grid-template-rows:subgrid; row-gap:0 }
+  .sl-plan-list article>.sl-button { align-self:stretch; margin-top:0 }
+}
+@media(max-width:1139px){
+  .sl-plan-list { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .sl-plan-list article { padding:24px }
+  .sl-monthly { grid-template-columns:1fr; gap:28px }
+  .sl-monthly header p { max-width:64ch }
+  .sl-monthly li:first-child a { padding-top:16px }
+  /* Keep the floating shortcut clear of prices and contact links. */
+  body:has(.sl-plans[data-visible=true]) button[aria-label="Voltar ao topo"] {
+    right:4px;
+    bottom:max(8px,env(safe-area-inset-bottom));
+  }
+}
+@media(max-width:840px){
+  .sl-plans-heading { display:block }
+  .sl-plans-heading div { max-width:58ch; margin-top:18px }
+}
+@media(max-width:759px){.sl-mini-layout{grid-template-columns:1fr}.sl-mini-reel{width:min(68%,230px)}}
+@media(max-width:639px){
+  .sl-plan-list { grid-template-columns:1fr; gap:16px }
+  .sl-plan-list article { position:relative; padding:20px }
+  .sl-plan-art { position:absolute; top:20px; right:20px; width:44px; height:34px }
+  .sl-plan-list h3 { padding-right:44px }
+  .sl-plan-price { margin-block:12px 10px }
+  .sl-plan-list ul { margin-block:14px 18px; padding-top:14px; gap:8px }
+  .sl-plan-list article>.sl-button { font-size:14px; padding-inline:16px }
+  .sl-monthly a { padding:22px 0; gap:10px }
+  .sl-monthly a p { grid-column:1 / -1 }
+  .sl-monthly a .sl-arrow,.sl-monthly a>span { grid-row:1 }
+  .sl-monthly a>span,.sl-monthly h3 { font-size:clamp(18px,5.5vw,23px) }
+  .sl-monthly a small { font-size:13px }
+  .sl-plans .sl-monthly h2 { font-size:clamp(29px,9vw,38px) }
+}
+@media(max-width:359px){
+  .sl-plans-heading h2 { font-size:31px }
+  .sl-plan-list article>.sl-button { font-size:13px; padding-inline:12px }
+}
+
 @media(prefers-reduced-motion:no-preference){.sl-mini-reel>img{animation:sl-story-in .32s ease-out both}}
 
 .sl-mini-track{display:grid}
