@@ -22,7 +22,7 @@
     return "/portfolio/"+match[1];
   }
   function currentPath(){
-    if(/^\/(?:admin|api|laboratorio|design-system)(?:\/|$)/.test(location.pathname))return null;
+    if(/^\/(?:admin|cliente|api|laboratorio|design-system)(?:\/|$)/.test(location.pathname))return null;
     if(!external && document.querySelector("[data-analytics-not-found]"))return "/404";
     return canonical(location.pathname);
   }

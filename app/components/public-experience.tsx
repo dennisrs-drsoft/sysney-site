@@ -16,7 +16,7 @@ export function PublicExperience({ children }: { children: React.ReactNode }) {
   const [paused, setPaused] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const [volume, setVolume] = useState(60);
-  const isAdmin = pathname.startsWith("/admin");
+  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/cliente/");
   const isTour = pathname === "/tour-sisblink";
 
   useEffect(() => {

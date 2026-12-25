@@ -22,7 +22,7 @@ export function canonicalPath(value) {
   if (/^\/portfolio-demos(?:\/|$)/.test(path)) return null;
   if (path === "/404") return path;
   if (!/^\/[a-z][a-z0-9-]{0,63}(?:\/[a-z][a-z0-9-]{0,63})*$/.test(path)) return null;
-  if (/\/(?:admin|api|laboratorio|design-system|login|auth|conta|checkout|privado|senha|reset|token|dashboard|painel)(?:\/|$)/.test(path)) return null;
+  if (/\/(?:admin|cliente|api|laboratorio|design-system|login|auth|conta|checkout|privado|senha|reset|token|dashboard|painel)(?:\/|$)/.test(path)) return null;
   return path;
 }
 
@@ -193,6 +193,6 @@ export function summarizeAnalytics(records,period,filters={},truncated=false,his
   for(let d=new Date(`${period.start}T12:00:00Z`);d.toISOString().slice(0,10)<=period.end;d.setUTCDate(d.getUTCDate()+1)){
     const date=d.toISOString().slice(0,10);timeline.push(row(days.get(date)||bucket(days,date)));
   }
-  return {period,filters:{...filters,site},truncated,visits,generatedAt:new Date().toISOString(),summary:{sessions:sessions.size,visitors:visitors.size,pageviews,clicks,visibleMs,activeMs,avgSessionMs:sessions.size?Math.round(activeMs/sessions.size):0,engagementRate:sessions.size?Math.round(engaged/sessions.size*100):0,returning,projectOpens,projectSessions:projectSessions.size,contacts:contacts.size,submits,leads:leads.size},
+  return {period,filters:{...filters,site},truncated,visits,generatedAt:new Date().toISOString(),summary:{sessions:sessions.size,visitors:visitors.size,pageviews,clicks,visibleMs,activeMs,avgSessionMs:sessions.size?Math.round(activeMs/sessions.size):0,engagedSessions:engaged,engagementRate:sessions.size?Math.round(engaged/sessions.size*100):0,returning,projectOpens,projectSessions:projectSessions.size,contacts:contacts.size,submits,leads:leads.size},
     timeline,pages:ranked(pages,"views"),sections:ranked(sections,"activeMs"),actions:ranked(actions,"clicks"),projects:ranked(projects,"opens",50).sort((a,b)=>b.visits-a.visits||b.opens-a.opens||b.impressions-a.impressions),sources:counts(sources),devices:counts(devices),viewports:counts(viewports),screens:counts(screens),browsers:counts(browser),os:counts(os),campaigns:counts(campaigns),mediums:counts(mediums),referrers:counts(referrers),landing:counts(landing),hours:counts(hours,24).sort((a,b)=>a.name.localeCompare(b.name)),languages:counts(languages),options:Object.fromEntries(Object.entries(options).map(([k,v])=>[k,[...v].sort()]))};
 }

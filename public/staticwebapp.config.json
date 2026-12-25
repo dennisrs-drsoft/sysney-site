@@ -1,6 +1,14 @@
 {
   "routes": [
     {
+      "route": "/cliente/*",
+      "allowedRoles": ["authenticated"]
+    },
+    {
+      "route": "/api/cliente/*",
+      "allowedRoles": ["authenticated"]
+    },
+    {
       "route": "/admin",
       "allowedRoles": ["administrador"]
     },

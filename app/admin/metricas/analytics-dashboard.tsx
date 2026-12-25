@@ -14,7 +14,7 @@ type Report = {
   visits?: HistoryBatch;
   filters: {site?:string; page:string; source:string; device:string};
   preview?: boolean; truncated: boolean; generatedAt: string; period: { days: number; start: string; end: string };
-  summary: { sessions: number; visitors: number; pageviews: number; clicks: number; visibleMs: number; activeMs: number; avgSessionMs: number; engagementRate: number; returning: number; projectOpens: number; projectSessions: number; contacts: number; submits: number; leads: number };
+  summary: { sessions: number; visitors: number; pageviews: number; clicks: number; visibleMs: number; activeMs: number; avgSessionMs: number; engagementRate: number; returning: number; projectOpens: number; projectSessions: number; engagedSessions?: number; contacts: number; submits: number; leads: number };
   timeline: Row[]; pages: Row[]; sections: Row[]; actions: Row[]; projects: Row[];
   sources: Rank[]; devices: Rank[]; viewports: Rank[]; screens: Rank[]; browsers: Rank[]; os: Rank[]; campaigns: Rank[]; mediums: Rank[]; referrers: Rank[]; landing: Rank[]; hours: Rank[]; languages: Rank[];
   options: { sites?: string[]; pages: string[]; sources: string[]; devices: string[] };
@@ -41,7 +41,7 @@ function display(name: string): string {
   return name;
 }
 function Icon({ type }: { type: string }) {
-  const paths: Record<string, string> = { history:"M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l4 2", moon: "M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z", sun:"M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4", users: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m15-13a3 3 0 1 1-6 0M8 11a4 4 0 1 0 0-8m12 18v-2a4 4 0 0 0-3-4", pages: "M4 5h16v14H4zM4 9h16M7 7h.01", click: "m5 4 14 9-7 1-3 7zM17 3l2 2", clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v5l3 2", chart: "M3 5v16h18M7 16l4-4 4 2 5-7", target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5", refresh: "M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7", arrow: "M19 12H5m6-6-6 6 6 6", check:"m5 12 4 4L19 6" };
+  const paths: Record<string, string> = { lock:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3", logout:"M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5", history:"M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l4 2", moon: "M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z", sun:"M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4", users: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m15-13a3 3 0 1 1-6 0M8 11a4 4 0 1 0 0-8m12 18v-2a4 4 0 0 0-3-4", pages: "M4 5h16v14H4zM4 9h16M7 7h.01", click: "m5 4 14 9-7 1-3 7zM17 3l2 2", clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v5l3 2", chart: "M3 5v16h18M7 16l4-4 4 2 5-7", target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5", refresh: "M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7", arrow: "M19 12H5m6-6-6 6 6 6", check:"m5 12 4 4L19 6" };
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[type] || paths.chart}/></svg>;
 }
 
@@ -213,7 +213,7 @@ function VisitRoute({ visit, back, page }: {visit:Visit; back?:()=>void; page:st
   </section>;
 }
 
-function VisitHistory({report,compact}:{report:Report;compact:boolean}) {
+function VisitHistory({report,compact,client}:{report:Report;compact:boolean;client:boolean}) {
   const {visits,period,filters}=report;
   const [entries,setEntries]=useState(visits?.items ?? []);
   const [chosen,setChosen]=useState<number|null>(null);
@@ -236,16 +236,17 @@ function VisitHistory({report,compact}:{report:Report;compact:boolean}) {
       historyOffset:String(entries.length),historyUntil:String(visits.until)});
     async function nextBatch(){
       try {
-        const data:HistoryBatch=(await requestReport(query,controller.signal)).visits;
+        const data:HistoryBatch=(await requestReport(query,controller.signal,undefined,client ? filters.site ?? "" : undefined)).visits;
         if(data.until!==visits?.until || data.offset!==entries.length || !data.items.length) throw Error();
         if(!controller.signal.aborted) setEntries(old=>old.concat(data.items));
       } catch (error) {
+        if (client && !controller.signal.aborted && error instanceof SessionExpired) { window.location.reload(); return; }
         if(!controller.signal.aborted) setFailed(error instanceof SessionExpired ? "session" : "retry");
       }
     }
     void nextBatch();
     return ()=>controller.abort();
-  },[pending,visits,period.days,filters,entries.length,failed]);
+  },[pending,visits,period.days,filters,entries.length,failed,client]);
 
   return <div className={styles.history} data-detail={detail} onKeyDown={e=>{if(detail && e.key==="Escape")back();}}>
     <section className={`${styles.panel} ${styles.visits}`}>
@@ -254,7 +255,7 @@ function VisitHistory({report,compact}:{report:Report;compact:boolean}) {
       <div ref={ref} className={styles.visitList} aria-label={listTitle}>
         {!visits ? <p className={styles.emptySmall}>Histórico indisponível nesta versão do relatório.</p>
         : !visits.total ? <p className={styles.emptySmall}>Nenhuma visita neste período com os filtros atuais.</p>
-        : pending ? <p role="status" className={styles.emptySmall}>{failed === "session" ? <a className={styles.textButton} href="/admin/metricas">Entrar novamente</a> : failed ? <>Atualize o painel ou <button className={styles.textButton} onClick={()=>setFailed(null)}>tente novamente</button>.</> : "Carregando visitas…"}</p>
+        : pending ? <p role="status" className={styles.emptySmall}>{failed === "session" ? <a className={styles.textButton} href={client ? "/cliente/audiencia" : "/admin/metricas"}>Entrar novamente</a> : failed ? <>Atualize o painel ou <button className={styles.textButton} onClick={()=>setFailed(null)}>tente novamente</button>.</> : "Carregando visitas…"}</p>
         : entries.slice(start,end).map((visit,i)=>{
           const index=start+i;
           const entry=visit.pages[0].path;
@@ -354,20 +355,20 @@ function Devices({ report, onDetails }: { report: Report; onDetails?: () => void
     </div>
   </section>;
 }
-function Journey({report}:{report:Report}) {
+function Journey({report,client}:{report:Report;client:boolean}) {
   const s=report.summary;
-  const stages=[["Visitas ao site",s.sessions],["Interagiram com projetos",s.projectSessions],["Interesse em contato",s.contacts],["Contato confirmado",s.leads]] as const;
+  const stages=[["Visitas ao site",s.sessions],client && s.engagedSessions !== undefined && !report.projects.length ? ["Visitas engajadas",s.engagedSessions] as const : ["Interagiram com projetos",s.projectSessions] as const,["Interesse em contato",s.contacts],["Contato confirmado",s.leads]] as const;
   return <section className={styles.panel}><h2>Jornada comercial</h2><p className={styles.sub}>Visitas únicas por ação · eventos independentes</p>
     <div className={styles.journey}>{stages.map(([label,value],i)=><div key={label}><div><span>{label}</span><strong><AnimatedNumber value={value}/> <small><AnimatedNumber value={percentage(value,s.sessions)} formatter={formatPercent}/></small></strong></div><div className={styles.track}><span key={report.generatedAt} style={{"--bar":`${percentage(value,s.sessions)}%`,"--stagger":`${i*35}ms`,"--tone":colors[i]} as React.CSSProperties}/></div></div>)}</div>
     <p className={styles.note}><AnimatedNumber value={s.submits}/> envios de formulário registrados · <AnimatedNumber value={s.returning}/> visitantes recorrentes no período</p>
   </section>;
 }
 
-function DetailTable({title,subtitle,rows,kind,limit=6,onDetails}:{title:string;subtitle:string;rows:Row[];kind:"pages"|"sections"|"projects"|"actions";limit?:number;onDetails?:()=>void}) {
+function DetailTable({title,subtitle,rows,kind,limit=6,onDetails}:{title:string;subtitle:string;rows:Row[];kind:"pages"|"sections"|"projects"|"actions"|"attention";limit?:number;onDetails?:()=>void}) {
   const {ref, start, end, pager} = usePanelPages(rows.length,limit, Boolean(onDetails), title);
-  const columns=kind==="projects"?["Projeto","Visitas","Aberturas","Exibições","Tempo ativo"]:kind==="pages"?["Página","Visualizações","Cliques","Tempo médio ativo","Rolagem máx."]:kind==="sections"?["Seção","Visitas","Cliques","Tempo ativo"]:["Interação","Cliques","Visitas"];
+  const columns=kind==="attention"?["Página","Visitas","Tempo ativo","Média por visita"]:kind==="projects"?["Projeto","Visitas","Aberturas","Exibições","Tempo ativo"]:kind==="pages"?["Página","Visualizações","Cliques","Tempo médio ativo","Rolagem máx."]:kind==="sections"?["Seção","Visitas","Cliques","Tempo ativo"]:["Interação","Cliques","Visitas"];
   return <section className={styles.panel}><div className={styles.tableHeading}><div><h2>{title}</h2><p className={styles.sub}>{subtitle}</p></div>{onDetails?<button className={styles.textButton} onClick={onDetails}>Detalhes<span className={styles.srOnly}> de {title.toLowerCase()}</span></button>:pager}</div>
-    {rows.length ? <div ref={ref} className={`${styles.tableScroll} ${onDetails?styles.overviewTable:""}`} tabIndex={0} aria-label={title}><table><thead><tr>{columns.map(c=><th key={c}>{c==="Visualizações"?<><span className={styles.fullColumn}>{c}</span><span className={styles.shortLabel}>Vistas</span></>:c}</th>)}</tr></thead><tbody>{rows.slice(start,end).map((row,i)=><tr key={row.name} style={{"--stagger":`${Math.min(i,8)*24}ms`} as React.CSSProperties}><th scope="row" title={row.name}>{display(row.name)}{!onDetails&&kind==="pages"&&row.name!=="/"&&<small>{row.name}</small>}</th>{kind==="projects"?<><td>{format(row.visits)}</td><td>{format(row.opens)}</td><td>{format(row.impressions)}</td><td>{durations(row.activeMs)}</td></>:kind==="pages"?<><td>{format(row.views)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs/Math.max(1,row.views))}</td><td>{row.depth}%</td></>:kind==="sections"?<><td>{format(row.sessions)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs)}</td></>:<><td>{format(row.clicks)}</td><td>{format(row.sessions)}</td></>}</tr>)}</tbody></table></div>:<p className={styles.emptySmall}>Ainda não há dados para esta análise.</p>}
+    {rows.length ? <div ref={ref} className={`${styles.tableScroll} ${onDetails?styles.overviewTable:""}`} tabIndex={0} aria-label={title}><table><thead><tr>{columns.map(c=><th key={c}>{c==="Visualizações"?<><span className={styles.fullColumn}>{c}</span><span className={styles.shortLabel}>Vistas</span></>:c}</th>)}</tr></thead><tbody>{rows.slice(start,end).map((row,i)=><tr key={row.name} style={{"--stagger":`${Math.min(i,8)*24}ms`} as React.CSSProperties}><th scope="row" title={row.name}>{display(row.name)}{!onDetails&&kind==="pages"&&row.name!=="/"&&display(row.name)!==row.name&&<small>{row.name}</small>}</th>{kind==="attention"?<><td>{format(row.sessions)}</td><td>{durations(row.activeMs)}</td><td>{durations(row.activeMs/Math.max(1,row.sessions))}</td></>:kind==="projects"?<><td>{format(row.visits)}</td><td>{format(row.opens)}</td><td>{format(row.impressions)}</td><td>{durations(row.activeMs)}</td></>:kind==="pages"?<><td>{format(row.views)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs/Math.max(1,row.views))}</td><td>{row.depth}%</td></>:kind==="sections"?<><td>{format(row.sessions)}</td><td>{format(row.clicks)}</td><td>{durations(row.activeMs)}</td></>:<><td>{format(row.clicks)}</td><td>{format(row.sessions)}</td></>}</tr>)}</tbody></table></div>:<p className={styles.emptySmall}>Ainda não há dados para esta análise.</p>}
   </section>;
 }
 function Hours({report}:{report:Report}) {
@@ -403,7 +404,7 @@ function exportReport(report:Report) {
   lines.push(["Categoria","Nome","Total"]);
   for(const kind of ["sources","devices","viewports","screens","browsers","os","campaigns","mediums","referrers","landing","hours","languages"] as const)for(const row of report[kind]||[])lines.push([kind,row.name,row.value]);
   const url=URL.createObjectURL(new Blob(["\uFEFF"+lines.map(line=>line.map(escape).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
-  const a=document.createElement("a");a.href=url;a.download=`sysney-audiencia-${report.period.end}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const a=document.createElement("a");a.href=url;a.download=`${report.filters.site && report.filters.site !== "sysney.com" ? report.filters.site : "sysney"}-audiencia-${report.period.end}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 const optOutKey = "sysney-analytics-optout";
@@ -479,7 +480,45 @@ function readTheme() {
   try { return localStorage.getItem("sysney-audience-theme") !== "light"; } catch { return true; }
 }
 
-export default function AnalyticsDashboard() {
+export default function AnalyticsDashboard({client=false}:{client?:boolean}) {
+  const pinnedSite=useRef("");
+  const dashboard=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!client) return;
+    const root=dashboard.current;
+    let check: AbortController | undefined;
+    function conceal(){
+      check?.abort();
+      if(root) root.style.visibility="hidden";
+    }
+    async function restore(){
+      if(document.hidden) return conceal();
+      check?.abort();
+      const controller=new AbortController();
+      check=controller;
+      try {
+        const response=await fetch("/api/cliente/audiencia",{
+          method:"HEAD", cache:"no-store", redirect:"manual", signal:controller.signal,
+          headers:pinnedSite.current ? {"X-Audience-Site":pinnedSite.current} : undefined,
+        });
+        if(controller.signal.aborted) return;
+        if(!response.ok) return window.location.reload();
+        if(root) root.style.visibility="";
+      } catch {
+        if(!controller.signal.aborted) window.location.reload();
+      }
+    }
+    function resumed(event:PageTransitionEvent){ if(event.persisted) void restore(); }
+    document.addEventListener("visibilitychange",restore);
+    window.addEventListener("pagehide",conceal);
+    window.addEventListener("pageshow",resumed);
+    return ()=>{
+      check?.abort();
+      document.removeEventListener("visibilitychange",restore);
+      window.removeEventListener("pagehide",conceal);
+      window.removeEventListener("pageshow",resumed);
+    };
+  },[client]);
   const [showFilters,setShowFilters] = useState(false);
   const filterBar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -499,9 +538,10 @@ export default function AnalyticsDashboard() {
   const [report,setReport]=useState<Report|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState<Error|null>(null);
   const [progress,setProgress]=useState<LoadProgress|null>(0);
   const periodRef = useSlidingIndicator<HTMLDivElement>(days);
+  const pageFocus = client && !report?.projects.length;
   const reportViews = [
     {id:"overview",label:"Visão geral",icon:"chart"},
-    {id:"content",label:"Páginas e projetos",icon:"pages"},
+    {id:"content",label:pageFocus?"Páginas e entradas":"Páginas e projetos",icon:"pages"},
     {id:"interactions",label:"Cliques e seções",icon:"click"},
     {id:"acquisition",label:"Origem e conversão",icon:"target"},
     {id:"technology",label:"Dispositivos e horários",icon:"clock"},
@@ -524,8 +564,8 @@ export default function AnalyticsDashboard() {
   function mobileOrder(tab:ReportView){
     if(!report || !s)return [];
     const counts:Record<ReportView,number[]> = {
-      overview:[s.sessions,report.devices.length,report.sources.length,report.projects.length,report.pages.length],
-      content:[report.projects.length,report.pages.length,report.landing.length],
+      overview:[s.sessions,report.devices.length,report.sources.length,pageFocus ? report.actions.length : report.projects.length,report.pages.length],
+      content:[pageFocus ? report.pages.length : report.projects.length,report.pages.length,report.landing.length],
       interactions:[report.sections.length,report.actions.length],
       acquisition:[report.sources.length,s.sessions,report.campaigns.length,report.referrers?.length,report.mediums?.length],
       technology:[report.devices.length,report.hours.length,report.viewports.length,report.browsers.length,report.os.length,report.screens.length,report.languages.length],
@@ -549,9 +589,10 @@ export default function AnalyticsDashboard() {
       const started=performance.now();
       try{
         const query=new URLSearchParams({days:String(days),site,page,source,device});
-        const next:Report=await requestReport(query,controller.signal,()=>setProgress(1));
+        const next:Report=await requestReport(query,controller.signal,()=>setProgress(1),client ? pinnedSite.current : undefined);
         if(controller.signal.aborted)return;
         setProgress(2);
+        if(client) pinnedSite.current=next.filters.site!;
         setReport(next);
         completionFrame=requestAnimationFrame(()=>{
           if(controller.signal.aborted)return;
@@ -560,6 +601,10 @@ export default function AnalyticsDashboard() {
         });
       }catch(e){
         if(!controller.signal.aborted){
+          if(client && e instanceof SessionExpired) {
+            setReport(null);
+            setPage("");setSource("");setDevice("");setShowFilters(false);
+          }
           setError(e instanceof Error ? e : new Error("Não foi possível carregar os dados."));
           setProgress(null);
         }
@@ -567,14 +612,14 @@ export default function AnalyticsDashboard() {
       finally{if(!controller.signal.aborted)setLoading(false);}
     }
     void load();return ()=>{controller.abort();cancelAnimationFrame(completionFrame);clearTimeout(feedbackTimer);};
-  },[days,site,page,source,device,refresh]);
+  },[days,site,page,source,device,refresh,client]);
   useEffect(() => {
     if (!error || error instanceof SessionExpired) return;
     const retry = () => setRefresh(n => n + 1);
     window.addEventListener("online", retry, {once:true});
     return () => window.removeEventListener("online", retry);
   }, [error]);
-  const multipleSites=!!site || (report?.options.sites?.length ?? 0)>1;
+  const multipleSites=!client && (!!site || (report?.options.sites?.length ?? 0)>1);
   const s=report?.summary;
   const metrics=s?[
     {label:"Visitas",value:s.sessions,caption:"Sessões de navegação",icon:"users"},
@@ -587,7 +632,7 @@ export default function AnalyticsDashboard() {
   function reportGroups() {
     if (!report || !s) return [];
     switch (view) {
-      case "history": return [{layout:"",tiles:[<VisitHistory key={report.generatedAt} report={report} compact={compact}/>]}];
+      case "history": return [{layout:"",tiles:[<VisitHistory client={client} key={report.generatedAt} report={report} compact={compact}/>]}];
       case "overview": return [
         {layout:styles.heroGrid, tiles:[
           <Trend report={report} key="overview-0-0"/>,
@@ -595,12 +640,14 @@ export default function AnalyticsDashboard() {
           <Ranking title="Origem do público" subtitle="Visitas por canal" items={report.sources} total={s.sessions} limit={5} onDetails={()=>openDetails("acquisition")} key="overview-0-2"/>
         ]},
         {layout:styles.two, tiles:[
+          pageFocus ? <DetailTable title="Cliques e ações" subtitle="Onde os visitantes interagem" rows={report.actions} kind="actions" limit={4} onDetails={()=>openDetails("interactions",1)} key="overview-actions"/> :
           <DetailTable title="Projetos mais procurados" subtitle="Aberturas, exibições e visitas" rows={report.projects} kind="projects" limit={4} onDetails={()=>openDetails("content")} key="overview-1-0"/>,
           <DetailTable title="Páginas mais acessadas" subtitle="Visualizações, cliques e rolagem" rows={report.pages} kind="pages" limit={compact ? 10 : 4} onDetails={()=>openDetails("content",1)} key="overview-1-1"/>
         ]}
       ];
       case "content": return [
         {layout:styles.two, tiles:[
+          pageFocus ? <DetailTable title="Tempo por página" subtitle="Páginas em ordem de tempo ativo total" rows={[...report.pages].sort((a,b)=>b.activeMs-a.activeMs)} kind="attention" key="content-time"/> :
           <DetailTable title="Projetos mais procurados" subtitle="Aberturas dos cartões, visitas às demonstrações e exibições na galeria" rows={report.projects} kind="projects" key="content-0-0"/>,
           <DetailTable title="Páginas mais acessadas" subtitle="Volume de visualizações, interesse e profundidade de rolagem" rows={report.pages} kind="pages" key="content-0-1"/>
         ]},
@@ -615,7 +662,7 @@ export default function AnalyticsDashboard() {
       case "acquisition": return [
         {layout:styles.two, tiles:[
           <Ranking title="Origem do público" subtitle="Visitas por canal de aquisição" items={report.sources} total={s.sessions} key="acquisition-0-0"/>,
-          <Journey report={report} key="acquisition-0-1"/>
+          <Journey client={client} report={report} key="acquisition-0-1"/>
         ]},
         {layout:styles.three, tiles:[
           <Ranking title="Campanhas" subtitle="Identificadas pelos parâmetros UTM" items={report.campaigns} total={s.sessions} key="acquisition-1-0"/>,
@@ -645,7 +692,17 @@ export default function AnalyticsDashboard() {
     const next=card+direction;
     if(next>=0 && next<tiles.length)select(view,next);
   });
-  return <div className={styles.app} data-theme={night?"dark":"light"} data-report={selected}>
+  if(client && error instanceof SessionExpired) {
+    return <main className={`${styles.app} ${styles.access}`} data-theme={night?"dark":"light"}>
+      <div role="alert">
+        <Image src="/sysney-cisne.svg" alt="SYSNEY" width={74} height={90} unoptimized/>
+        <h1>Audiência do site</h1>
+        <p>{error.message}</p>
+        <a href="/.auth/login/github?post_login_redirect_uri=/cliente/audiencia"><Icon type="lock"/> Entrar novamente</a>
+      </div>
+    </main>;
+  }
+  return <div ref={dashboard} className={styles.app} data-theme={night?"dark":"light"} data-report={selected}>
     <header className={styles.header}>
       <div className={styles.brand}>
         {progress === null
@@ -657,14 +714,17 @@ export default function AnalyticsDashboard() {
       <div className={styles.utilities}>
         <button className={styles.themeToggle} type="button" aria-label="Modo escuro" aria-pressed={night}
           title={night?"Usar tema claro":"Usar tema escuro"} onClick={switchTheme}><Icon type={night?"sun":"moon"}/></button>
-        <a href="/admin"><Icon type="arrow"/> Administração</a>
+        {client ? <a href="/.auth/logout?post_logout_redirect_uri=/"><Icon type="logout"/> Sair</a> :
+          <a href="/admin"><Icon type="arrow"/> Administração</a>}
       </div>
     </header>
     <main className={styles.main}>
       <div className={styles.intro}>
-        <div><h1>Audiência do site</h1><p>Visitas, projetos e interesse comercial.</p></div>
+        <div><h1>Audiência do site</h1><p>{client ? "Acompanhe as visitas e os contatos do seu site." : "Visitas, projetos e interesse comercial."}</p></div>
         <div className={styles.headerActions}>
-          <VisitPreference/>
+          {client ? <span className={styles.clientSite} title={report?.filters.site}>
+            <Icon type="lock"/><strong>{report?.filters.site ?? (error ? "Acesso restrito" : "Verificando acesso…")}</strong>
+          </span> : <VisitPreference/>}
           <button aria-label={loading?"Atualizando":"Atualizar"} aria-busy={loading} className={progress!==null?styles.refreshBusy:undefined} onClick={()=>setRefresh(n=>n+1)} disabled={loading}><Icon type="refresh"/><span>{loading?"Atualizando":"Atualizar"}</span></button>
           <button aria-label="Exportar CSV" title="Exportar CSV" className={styles.primary} disabled={!report||loading||!!error} onClick={()=>report&&exportReport(report)}><Icon type="download"/><span>Exportar CSV</span></button>
         </div>
@@ -687,7 +747,7 @@ export default function AnalyticsDashboard() {
       {error && <div role="alert" className={styles.error}>
         <p>{error.message}{report && " Exibindo a última consulta."}</p>
         {error instanceof SessionExpired
-          ? <a href="/admin/metricas">Entrar novamente</a>
+          ? <a href={client ? "/.auth/login/github?post_login_redirect_uri=/cliente/audiencia" : "/admin/metricas"}>Entrar novamente</a>
           : <button onClick={()=>setRefresh(n=>n+1)}>Tentar novamente</button>}
       </div>}
       {!report&&loading&&<div aria-label="Carregando métricas" className={styles.skeletonContent}><div className={styles.skeletonGrid}>{Array.from({length:6},(_,i)=><div key={i} className={styles.skeleton}/>)}</div><div className={styles.heroGrid}>{Array.from({length:3},(_,i)=><div key={i} className={`${styles.skeleton} ${styles.chartSkeleton}`}/>)}</div></div>}

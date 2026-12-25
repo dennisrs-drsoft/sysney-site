@@ -668,3 +668,19 @@
   .filterBar .period button,.filterBar .filterToggle{font-size:10px}
   .tableScroll thead{font-size:9px}
 }
+
+.clientSite{display:flex;align-items:center;gap:7px;min-width:0;margin-right:auto;padding-right:10px;color:#126068;font-size:13px}
+.clientSite strong{max-width:min(28vw,340px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clientSite svg{width:16px;height:16px;flex:none}
+.app[data-theme=dark] .clientSite{color:var(--accent)}
+@media(max-width:960px){.headerActions:has(.clientSite){flex-wrap:nowrap}.clientSite strong{max-width:32vw}}
+@media(max-width:560px){.clientSite strong{max-width:55vw}.clientSite{padding:0;min-height:36px;font-size:12px}}
+
+.app.access{min-height:100dvh;height:auto;display:grid;grid-template-rows:1fr;place-items:center;text-align:center;padding:24px}
+.access>div{max-width:380px}
+.access img{margin:0 auto 22px}
+.access h1{font-size:clamp(28px,4vw,36px);letter-spacing:-.035em;font-weight:750}
+.access p{font-size:15px;line-height:1.6;margin:12px 0 24px}
+.access a{display:inline-flex;gap:8px;align-items:center;padding:12px 20px;font-weight:750;border-radius:7px;color:#fff;background:#0d3f51}
+.access a svg{width:18px}
+.app.access[data-theme=dark] a{color:#042538;background:#8aebe3}

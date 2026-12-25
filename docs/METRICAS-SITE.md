@@ -38,3 +38,19 @@ O servidor aceita apenas a própria origem por padrão. Para um site autorizado,
 Permita o domínio da SYSNEY nas políticas de carregamento de scripts e de conexões do site integrado. Mantenha as duas listas externas alinhadas. O servidor identifica o site pela origem do navegador e ignora o domínio indicado pelo lote. Não há chave de administração no navegador nem compartilhamento de identificadores entre sites. O bloqueio de acessos próprios é local a cada domínio e navegador. O seletor de site aparece quando há outro domínio no período. O histórico anterior pertence à SYSNEY. Filtros, histórico e exportação usam o site selecionado.
 
 Na primeira implantação desta mudança, atualizar a API de audiência antes do Next/SWA. Os próximos projetos que seguirem a estrutura convencional exigem apenas a atualização do site. Não há recuperação retroativa de eventos não coletados.
+
+## Audiência individual em /cliente/audiencia
+
+O painel reutiliza as visualizações do admin e consulta apenas `/api/cliente/audiencia`. A página é uma estrutura sem dados. O servidor verifica o vínculo da conta em cada consulta, inclusive na paginação do histórico e ao voltar à aba. O CSV contém o recorte que o servidor entregou. Não há seletor de domínio ou permissão de administração.
+
+### Prévia local
+
+Com as dependências do projeto instaladas, execute `node deploy/prepare-analytics.mjs`, `node deploy/build-admin-api.mjs` e `node tests/preview-client-audience.mjs`. Abra `http://127.0.0.1:3421/cliente/audiencia` ou `http://127.0.0.1:3422/cliente/audiencia`. Cada porta simula uma conta autenticada. Os dois perfis usam registros fictícios misturados em `output/clientes/mixed.json`. A porta interna 3420 não recebe identidade automaticamente. Mantenha essas portas apenas em loopback. Use `node --test tests/site-analytics*.test.mjs` para validar o isolamento.
+
+### Antes de liberar contas reais
+
+1. Confirme a coleta HTTPS do site e as páginas registradas em `ANALYTICS_EXTERNAL_SITES`.
+2. Use exclusivamente a entrada confiável do Azure Static Web Apps, com as regras de `public/staticwebapp.config.json` para página e API. Confirme em homologação o login e o preenchimento de `x-ms-client-principal` pela plataforma. Bloqueie o acesso direto a qualquer origem que aceite esse cabeçalho do navegador.
+3. Após verificar a identidade do cliente, configure no servidor `ANALYTICS_CLIENT_ACCESS` com uma lista como `[{"provider":"github","userId":"id-da-conta-na-swa","site":"loja.example"}]`. Vincule cada par de provedor e identificador a um único domínio exato. Várias contas podem compartilhar o mesmo site. Ausência de vínculo, duplicidade e domínios internos bloqueiam a leitura. Para revogar, remova o vínculo.
+4. Configure `ANALYTICS_CLIENT_STORAGE_ACCOUNT` no servidor e valide o acesso da identidade gerenciada da aplicação à tabela `SiteAnalytics` com permissão somente de leitura no escopo dessa tabela. A consulta percorre as partições de data existentes e descarta os outros domínios antes de aplicar o limite de 50 mil lotes e calcular o relatório. Confira a latência com 90 dias de dados antes de expandir a base.
+5. Em homologação, confirme com duas contas separadas a recusa de acesso ao admin, a troca de sessão, os filtros, o histórico e o CSV. Uma conta autenticada sem vínculo deve receber 403 na consulta. Não carregue as variáveis da simulação local na hospedagem.
