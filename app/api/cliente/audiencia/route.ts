@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { readFile } from "node:fs/promises";
-import { TableClient } from "@azure/data-tables";
-import { ManagedIdentityCredential } from "@azure/identity";
-import { audienceAccess, audienceQuery, clientReport } from "@/lib/client-audience.mjs";
+import { AzureSASCredential, TableClient } from "@azure/data-tables";
+import { isAudienceReadToken, audienceAccess, audienceQuery, clientReport } from "@/lib/client-audience.mjs";
 import { siteOrigin } from "@/lib/site-analytics-server";
 
 export const runtime = "nodejs";
@@ -25,7 +24,9 @@ async function* rows(period: {start: string; end: string}, signal: AbortSignal) 
   }
   const account = process.env.ANALYTICS_CLIENT_STORAGE_ACCOUNT;
   if (!account || !/^[a-z0-9]{3,24}$/.test(account)) throw new Error("Leitura não configurada");
-  const table = new TableClient(`https://${account}.table.core.windows.net`, "SiteAnalytics", new ManagedIdentityCredential());
+  const token = process.env.ANALYTICS_CLIENT_READ_SAS;
+  if (!token || !isAudienceReadToken(token)) throw new Error("Leitura indisponível");
+  const table = new TableClient(`https://${account}.table.core.windows.net`, "SiteAnalytics", new AzureSASCredential(token));
   const filter = `PartitionKey ge 'd${period.start}' and PartitionKey le 'd${period.end}'`;
   for await (const row of table.listEntities<{batch:string;time:number}>({
     queryOptions: { filter, select: ["partitionKey", "batch", "time"] }, abortSignal: signal,

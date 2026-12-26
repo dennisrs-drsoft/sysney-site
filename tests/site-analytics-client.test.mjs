@@ -2,9 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { audienceAccess, audienceQuery, clientReport } from "../lib/client-audience.mjs";
+import { isAudienceReadToken, audienceAccess, audienceQuery, clientReport } from "../lib/client-audience.mjs";
 import { canonicalPath, dateKey } from "../admin-api/src/services/site-analytics-model.mjs";
 import { requestReport, SessionExpired } from "../app/admin/metricas/report-request.ts";
+
+test("storage access accepts only unexpired HTTPS table read scope",()=>{
+  const token = new URLSearchParams({tn:"siteanalytics",sp:"r",spr:"https",sig:"fixture",se:new Date(Date.now()+60000).toISOString()});
+  assert.equal(isAudienceReadToken(token.toString()),true);
+  for(const [key,value] of [["sp","rw"],["tn","Other"],["sig",""],["se","2000-01-01"],["ss","t"],["spr","https,http"]]){
+    const invalid=new URLSearchParams(token);
+    invalid.set(key,value);
+    assert.equal(isAudienceReadToken(invalid.toString()),false);
+  }
+  assert.equal(isAudienceReadToken(token+"&sp=r"),false);
+});
 
 const grant = { provider:"github", userId:"alice", site:"a.example" };
 const principal = overrides => Buffer.from(JSON.stringify({
